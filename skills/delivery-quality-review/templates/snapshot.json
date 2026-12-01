@@ -1,0 +1,9 @@
+{
+ "repo_path": "C:/path/to/local/clone",
+ "github": "owner/name",
+ "release_branch": "main",
+ "dev_branch": "test",
+ "month": "2026-11",
+ "tz": "+08:00",
+ "ticket_regex": "工单\\s*#?\\d+"
+}

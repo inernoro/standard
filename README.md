@@ -3,6 +3,7 @@
 > 版本 v0.2（草案）· 2026-12-01 · 适用：要交付给客户使用的软件项目（后端、前端或全栈）。
 > 默认评审上一个自然月：版本固定在月末，PR 样本为当月合并的全部 PR（见第四节）。
 > 公共检查脚本：[`tools/check.py`](tools/check.py)（用法写在脚本开头）；快照模板：[`tools/snapshot.example.json`](tools/snapshot.example.json)。上一版 v0.1 见提交历史。
+> 评审技能包：[`skills/delivery-quality-review/`](skills/delivery-quality-review/)，复制到 AI 编码工具的技能目录（例如 Claude Code 的 `.claude/skills/`）即可使用，产出说人话、讲证据的评审报告。
 > 本版重写：对标改为“交付客户的技术标准”；大类改为 10 个直白的问题；每条先写一句能听懂的问题，再写评审怎么判；只出一个分数；取消宽松模式和“整组清零”；增加裁定表和公共检查脚本，减少评审之间的分歧。
 
 ## 一、这把尺子量什么
