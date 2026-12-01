@@ -1,9 +1,25 @@
 {
  "repo_path": "C:/path/to/local/clone",
  "github": "owner/name",
+ "remote": "origin",
  "release_branch": "main",
  "dev_branch": "test",
+ "mode": "month",
  "month": "2026-11",
+ "days": 30,
  "tz": "+08:00",
- "ticket_regex": "工单\\s*#?\\d+"
+ "tickets": [
+  {
+   "type": "regex",
+   "pattern": "工单\\s*#?\\d+"
+  },
+  {
+   "type": "link",
+   "pattern": "https://tracker.example.com/"
+  },
+  {
+   "type": "commit",
+   "pattern": "(fix|close)s?\\s+#\\d+"
+  }
+ ]
 }
