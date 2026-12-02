@@ -8,7 +8,7 @@
 流程看整月，状态看这个版本。“没验”不是产品缺陷，但也不能当作通过。"""
 import hashlib, re, subprocess
 from datetime import date, datetime
-import check
+import bank as banks, check
 
 RESULTS = ("通过", "不通过", "没验")
 DUMPS = re.compile(r"\.(rdb|aof|hprof|heapdump|dump|dmp)$|(^|/)appendonlydir/", re.I)
@@ -19,13 +19,17 @@ def named(x, n):
     if isinstance(x, dict): return str(x.get("id") or n), str(x.get("rule") or x.get("name") or "").strip()
     return str(n), str(x).strip()
 
-def draw(scen, launch, commit, features, forced=()):
-    """从场景库抽检：按上线提交号随机抽，谁跑都一样；上次没过的严重场景，整组都要重做。"""
+def draw(scen, launch, commit, features, forced=(), bank=None):
+    """从公开场景和独立题库各抽一部分。有题库时，抽题还用到题库里的随机种子，拿不到题库就算不出抽到哪几题。上次没过的严重场景，整组都要重做。"""
+    salt = bank["salt"] if bank else ""
     on = [x for x in scen["items"] if not (x["applies_if"] and features.get(x["applies_if"]) is False)]
-    order = sorted(on, key=lambda x: hashlib.sha256(f"{commit}:{x['id']}".encode()).hexdigest())
+    order = sorted(on, key=lambda x: hashlib.sha256(f"{commit}:{salt}:{x['id']}".encode()).hexdigest())
     pick = {x["id"] for sev, n in ((True, launch["draw"]["severe"]), (False, launch["draw"]["normal"])) for x in [y for y in order if y["severe"] is sev][:n]}
     pick |= {x["id"] for x in on if x["group"] in forced}
-    return [{"id": x["id"], "text": f"【{'严重' if x['severe'] else '一般'}】{x['title']}。做法：{x['do']}。应该：{x['expect']}", "severe": x["severe"]} for x in on if x["id"] in pick]
+    out = [{"id": x["id"], "text": f"【{'严重' if x['severe'] else '一般'}】{x['title']}。做法：{x['do']}。应该：{x['expect']}", "severe": x["severe"]} for x in on if x["id"] in pick]
+    if not bank: return out + [{"id": "独立题库", "text": f"从不公开的题库抽 {launch['draw']['private']} 题", "severe": True, "missing": "没有提供独立题库（qr.py --bank），只考公开场景不算数"}]
+    got, left = banks.pick(bank, commit, features, launch["draw"]["private"]); grade = lambda x: "严重" if x["severe"] else "一般"
+    return out + [{"id": x["id"], "text": f"【{grade(x)}】{x['ability']}。做法：{x['do']}。应该：{x['expect']}", "public": f"【{grade(x)}】{x['ability']}（独立题库，做法不公开）", "severe": x["severe"], "group": x["group"], "private": True} for x in got]
 
 def assumptions(launch, given):
     """必答假设加上项目自己的假设。没回答的、没写兜底的，只能是“没验”。"""
@@ -45,20 +49,22 @@ def one_assumption(i, name, x):
 def failed_groups(sheet_, scen):
     """上一次大考里没通过的严重场景属于哪几组。"""
     G = {x["id"]: x for x in scen["items"]}
-    return sorted({G[p["id"]]["group"] for r in (sheet_ or {}).get("items", []) if r["id"] == "L-11" for p in r.get("parts", []) if p.get("result") == "不通过" and p["id"] in G and G[p["id"]]["severe"]})
+    bad = [p for r in (sheet_ or {}).get("items", []) if r["id"] == "L-11" for p in r.get("parts", []) if p.get("result") == "不通过"]
+    return sorted({G[p["id"]]["group"] for p in bad if p["id"] in G and G[p["id"]]["severe"]} | {p["group"] for p in bad if p.get("private") and p.get("severe")})
 
-def facts(c, commit, launch, today, scen, forced=()):
+def facts(c, commit, launch, today, scen, forced=(), bank=None):
     """脚本能查清的事实。c 是已经跑完平时检查的上下文（评审月、分支、GitHub 地址都在里面）。"""
     S = c.S; F = {"commit": commit, "exam_date": today.isoformat(), "month": S["month"], "month_end": c.CUT.isoformat(), "script": {}, "parts": {}, "not_applicable": {}}
     F["features"] = S.get("features") or {}; F["agreement"] = S.get("agreement_source", "")
     for it in launch["items"]:
         if it["applies_if"] and F["features"].get(it["applies_if"]) is False:
             F["not_applicable"][it["id"]] = f"项目约定声明：没有“{launch['features'][it['applies_if']]}”"
-        if it["parts"] == "scenarios": F["parts"][it["id"]] = draw(scen, launch, commit, F["features"], forced)
+        if it["parts"] == "scenarios": F["parts"][it["id"]] = draw(scen, launch, commit, F["features"], forced, bank)
         elif it["parts"] == "assumptions": F["parts"][it["id"]] = assumptions(launch, S.get("assumptions") or [])
         elif it["parts"]:
             F["parts"][it["id"]] = [dict(zip(("id", "text"), named(x, n))) for n, x in enumerate(S.get(it["parts"]) or [], 1)]
             if len({p["id"] for p in F["parts"][it["id"]]}) < len(F["parts"][it["id"]]): raise SystemExit(f"项目约定 {it['parts']} 里有重复的编号")
+    F["bank"] = {"name": bank.get("name", ""), "version": str(bank.get("version", "")), "count": len(bank["items"]), "sha256": bank["sha256"]} if bank else {}
     load = S.get("target_load")
     F["script"]["L-13"] = {"result": None, "evidence": f"项目约定的目标访问量：{load}" if load else "项目约定里没有写目标访问量（target_load），请先补写再压测"}
     F["on_release_branch"] = ok(c, "merge-base", "--is-ancestor", commit, c.relref)
@@ -118,7 +124,7 @@ def early(C, R, F):
     """只凭脚本结论就能确定不能上线的原因；不用等人工项填完。"""
     Q = {x["id"]: x["question"] for x in C["items"] + C["launch"]["items"]}
     out = [] if F["on_release_branch"] else [f"提交 {F['commit'][:12]} 不在发布分支上"]
-    out += [f"流程红线 {i} {Q[i]}这个月没做到" for i in C["launch"]["process_red_lines"] if (R.get(i) or {}).get("result") == "未达标"]
+    out += [f"流程红线 {i} {Q[i]}这个月没做到：{str(R[i].get('evidence') or '')[:160]}" for i in C["launch"]["process_red_lines"] if (R.get(i) or {}).get("result") == "未达标"]
     return out + [f"{i} {Q[i]}没通过：{v['evidence'][:120]}" for i, v in sorted(F["script"].items()) if v["result"] == "不通过"]
 
 def sheet(launch, F):
@@ -130,7 +136,7 @@ def sheet(launch, F):
         row = {"id": i, "question": it["question"], "pass": it["pass"], "where": it["where"], "script": s and s["evidence"]}
         if it["kind"] == "sign": row.update(signer="", date="", commit="")
         else:
-            if it["parts"]: row["parts"] = [{"id": p["id"], "text": p["text"], "result": "", "evidence": "", **({"owner": "", "due": ""} if p.get("severe") is False else {})} for p in F["parts"][i] if not p.get("missing")]
+            if it["parts"]: row["parts"] = [{"id": p["id"], "text": p["text"], "result": "", "evidence": "", **({"owner": "", "due": ""} if p.get("severe") is False else {}), **({k: p[k] for k in ("private", "severe", "group", "public")} if p.get("private") else {})} for p in F["parts"][i] if not p.get("missing")]
             else: row["result"] = ""; row["evidence"] = ""
             row["tested_commit" if it["bind"] == "commit" else "date"] = ""
             if it["waivable"]: row["accepted_by"] = {"who": "", "reason": "", "until": ""}
@@ -164,16 +170,17 @@ def judge(it, row, F, launch):
         if not want: return "没验", f"项目约定里没有写 {it['parts']}，无从验起", None, None
         got = {str(p.get("id")): p for p in row.get("parts", [])}; rs, ev = [], []
         for w in want:
-            if w.get("missing"): rs.append("没验"); ev.append(f"{w['id']} {w['text'][:30]}：{w['missing']}"); continue
+            name = (w.get("public") or w["text"])[:34]          # 独立题库的做法不写进结论和报告
+            if w.get("missing"): rs.append("没验"); ev.append(f"{w['id']} {name}：{w['missing']}"); continue
             p = got.get(w["id"], {}); r = p.get("result")
-            if r not in RESULTS: return None, "", None, f"{i}：“{w['text'][:30]}”还没有结论"
-            if r != "没验" and not str(p.get("evidence", "")).strip(): return None, "", None, f"{i}：“{w['text'][:30]}”缺少证据"
+            if r not in RESULTS: return None, "", None, f"{i}：“{name}”还没有结论"
+            if r != "没验" and not str(p.get("evidence", "")).strip(): return None, "", None, f"{i}：“{name}”缺少证据"
             note = ""
             if r == "不通过" and w.get("severe") is False:
                 u = day(p.get("due"))
-                if not str(p.get("owner", "")).strip() or not u or u < exam or (u - exam).days > launch["max_age_days"]: return None, "", None, f"{i}：“{w['text'][:30]}”没通过，要写明谁来改（owner）和 {launch['max_age_days']} 天以内的改完日期（due）"
+                if not str(p.get("owner", "")).strip() or not u or u < exam or (u - exam).days > launch["max_age_days"]: return None, "", None, f"{i}：“{name}”没通过，要写明谁来改（owner）和 {launch['max_age_days']} 天以内的改完日期（due）"
                 note = f"，{p['owner']} 在 {u} 前改完"
-            rs.append("通过" if note else r); ev.append(f"{w['id']} {w['text'][:30]}：{r}{note}" + (f"，{p['evidence']}" if p.get("evidence") else ""))
+            rs.append("通过" if note else r); ev.append(f"{w['id']} {name}：{r}{note}" + (f"，{p['evidence']}" if p.get("evidence") else ""))
         res, evidence = ("不通过" if "不通过" in rs else "没验" if "没验" in rs else "通过"), "；".join(ev)
     else:
         res, evidence = row.get("result"), str(row.get("evidence", "")).strip()

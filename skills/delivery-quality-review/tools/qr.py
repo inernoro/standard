@@ -7,13 +7,14 @@
   python tools/qr.py <仓库路径> --launch <标签或提交>  上线大考：照常评审上一个自然月，再针对准备上线的提交生成必考项清单 launch.json
 可选：--config <json>（项目约定：缺陷关联方式、分支名、业务规则、核心流程等，见 tools/snapshot.example.json；建议放在被审仓库根目录 .quality-review.json，
       平时从发布分支读取，大考从准备上线的提交读取，不读本地工作区）
+      --bank <题库.json>（上线大考必须给：不公开的独立题库，放在被审项目和本仓库之外，见 tools/bank.py）
       --reuse <目录>（同一个月、同一版本已经评审过时，沿用那次填好的人工结论）
       --out <目录>（默认 ./qr-out/<仓库名>-<评审期>）  --no-fetch（不更新远端分支引用）
 之后：评审按 manual.json（大考还有 launch.json）逐条填写结论和证据，再运行  python tools/score.py <输出目录>"""
 import argparse, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import check, gate  # noqa: E402
+import bank, check, gate, review  # noqa: E402
 
 def git(repo, *a):
     p = subprocess.run(["git", "-C", repo, *a], capture_output=True); return p.stdout.decode("utf-8", "replace").strip() if p.returncode == 0 else ""
@@ -51,7 +52,7 @@ def filled(d):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("repo"); ap.add_argument("--month"); ap.add_argument("--current", action="store_true"); ap.add_argument("--days", type=int, default=30)
-    ap.add_argument("--launch"); ap.add_argument("--reuse"); ap.add_argument("--config"); ap.add_argument("--out"); ap.add_argument("--no-fetch", action="store_true"); ap.add_argument("--remote", default="origin")
+    ap.add_argument("--launch"); ap.add_argument("--reuse"); ap.add_argument("--bank"); ap.add_argument("--config"); ap.add_argument("--out"); ap.add_argument("--no-fetch", action="store_true"); ap.add_argument("--remote", default="origin")
     a = ap.parse_args()
     if a.launch and (a.month or a.current): sys.exit("大考固定使用上一个自然月的平时分，不能同时指定 --month 或 --current")
     repo = os.path.abspath(a.repo)
@@ -95,12 +96,13 @@ def main():
                      "script": r or None, "result": carry.get(it["id"], ("", ""))[0], "evidence": carry.get(it["id"], ("", ""))[1]})
     json.dump({"note": "逐条填写 result（达标／未达标／证据未提供）和 evidence（命令＋输出、文件＋行号或平台记录编号）。不要改 id，不要删条目。填完运行 tools/score.py。",
                "items": todo}, open(os.path.join(out, "manual.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if not os.path.exists(os.path.join(out, "review.json")): dump(review.BLANK, os.path.join(out, "review.json"))
     if a.launch:
         scen = read_json(os.path.join(ROOT, "standard", "scenarios.json"))
         prev = [x for x in (sheet_old, read_json(os.path.join(os.path.abspath(a.reuse), "launch.json")) if a.reuse else None) if x and x.get("commit") != commit]
         forced = sorted({g for x in prev for g in gate.failed_groups(x, scen)})
         if forced: print("上次大考有严重场景没通过，这次整组重做：" + "、".join(f"{g['id']} {g['name']}" for g in scen["groups"] if g["id"] in forced))
-        F = gate.facts(c, commit, C["launch"], today, scen, forced); dump(F, os.path.join(out, "gate.json")); L = gate.sheet(C["launch"], F)
+        B = bank.load(a.bank, scen, C["launch"]["features"], repo) if a.bank else None; F = gate.facts(c, commit, C["launch"], today, scen, forced, B); dump(F, os.path.join(out, "gate.json")); L = gate.sheet(C["launch"], F)
         if sheet_old and sheet_old.get("commit") == commit:      # 同一个提交重跑：保留已填内容
             keep = {x["id"]: x for x in sheet_old["items"]}
             for x in L["items"]:
@@ -108,6 +110,10 @@ def main():
                 done = {p["text"]: p for p in o.get("parts", [])}
                 for p in x.get("parts", []): p.update({k: done[p["text"]][k] for k in ("result", "evidence", "owner", "due") if p["text"] in done and k in done[p["text"]]})
         dump(L, os.path.join(out, "launch.json"))
+        if B:
+            ids = [p["id"] for p in F["parts"]["L-11"] if p.get("private")]; bank.record(B, commit, ids); left = bank.pick(B, commit, F["features"], len(ids))[1]
+            print(f"独立题库：抽了 {len(ids)} 题，这个项目还有 {left} 题没用过" + ("，请补新题" if left < 2 * len(ids) else "") + "。launch.json 里有题目原文，不要发给项目组，也不要提交到仓库")
+        else: print("提示：没有给独立题库（--bank），L-11 只能是“没验”，不能上线")
         print(f"\n上线大考：{commit[:12]}，必考项 {len(C['launch']['items'])} 项，脚本已判 {sum(1 for v in F['script'].values() if v['result'])} 项，不适用 {len(F['not_applicable'])} 项，待填 {len(L['items'])} 项：{os.path.join(out, 'launch.json')}")
         hard = gate.early(C, c.R, F)
         if hard: print("已经可以确定：这个版本不能上线。先解决：" + "".join("\n - " + x for x in hard) + "\n其余项目可以等这些解决后，在新的提交上再验。")

@@ -56,9 +56,15 @@ class Docs(unittest.TestCase):
         r, v = text("README.md"), C["version"]
         for s in (f"按《研发质量审查标准》v{v} 评审", f"--branch v{v} --depth", f"改编自《研发质量审查标准》v{v}，"): self.assertIn(s, r)
 
+    def test_values_on_home_page_match_full_text(self):
+        full = re.findall(r"^\| \S+ \| (\d+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$", text("VALUES.md"), re.M); home = re.findall(r"^\| [^|]* \| (\d+) \| \*\*(.+?)\*\* \| ([^|]+) \| ([^|]+) \|$", text("README.md"), re.M)
+        self.assertEqual((len(full), len(home)), (12, 12)); self.assertNotIn("@", text("VALUES.md"))
+        for (n, title, ask, say), (m, key, ask2, short) in zip(full, home): self.assertEqual((n, ask, say), (m, ask2, short)); self.assertIn(key, title); self.assertIn(f"#### {n}．{title}\n", text("VALUES.md"))
+        self.assertEqual([n for n, *_ in full], [str(x) for x in range(1, 13)]); self.assertEqual(re.findall(r"^### ([立查判改])：", text("VALUES.md"), re.M), list("立查判改"))
+
     def test_counts_in_text(self):
         r = text("README.md"); self.assertIn(f"{len(G['items'])} 个必考项", r); self.assertIn(f"{len(S['items'])} 个场景", r)
-        self.assertIn(f"抽 {G['draw']['severe']} 个严重的、{G['draw']['normal']} 个一般的", r)
+        self.assertIn(f"抽 {G['draw']['severe']} 个严重的、{G['draw']['normal']} 个一般的，再从**不公开的独立题库**抽 {G['draw']['private']} 个，一共 {sum(G['draw'].values())} 个", r)
         self.assertIn(f"随机抽 {sum(G['draw'].values())} 个", next(i for i in G["items"] if i["id"] == "L-11")["pass"])
 
     def test_quoted_lines_do_not_run_together(self):

@@ -20,7 +20,8 @@
 | 改什么 | 在哪改 | 必须同时做 |
 |---|---|---|
 | 100 条、权重、必考项、假设 | `standard/criteria.json` | 运行 `python tools/render_standard.py`；对应的教材章节一起改 |
-| 抽检场景 | `standard/scenarios.json` | 同上 |
+| 抽检场景和考试范围 | `standard/scenarios.json` | 同上。独立题库不进仓库，也不要在 Issues 里贴题目 |
+| 每一条的依据 | `standard/sources.json` | 运行 `python tools/render_standard.py`；新来源先打开原文核对版本和条款 |
 | 计分和规则说明 | `README.md` 的说明文字 | 脚本和说明保持一致 |
 | 脚本 | `tools/` | 先写一个会失败的测试，再改 |
 | 教材、附录 | `handbook/`、`appendix/` | 运行 `python tools/render_standard.py` 同步技能包 |
@@ -40,6 +41,6 @@ python -m unittest discover -s tests
 ## 新增一条之前，先问四个问题
 
 1. 能不能只用“做到了／没做到”回答？两个人各自判断，结论会一样吗？
-2. 有什么证据能证明？别人照着能查到吗？
+2. 有什么证据能证明？别人照着能查到吗？依据来自哪里？没有公认标准的，自定的理由和局限是什么？
 3. 没做到会造成什么真实后果？见过吗？
 4. 能不能合并进已有的条目？100 条已经不少，加一条通常应该去掉一条。

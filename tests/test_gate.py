@@ -9,11 +9,13 @@ from test_check import git, write, CONTROLLER_V1, CONTROLLER_V2  # noqa: E402
 C = json.load(open(os.path.join(TOOLS, "..", "standard", "criteria.json"), encoding="utf-8")); G = C["launch"]
 SCEN = json.load(open(os.path.join(TOOLS, "..", "standard", "scenarios.json"), encoding="utf-8"))
 ASSUME = [{"id": i, "if_broken": "有兜底"} for i in G["required_assumptions"]]
+BANK = {"name": "测试题库", "version": "1", "salt": "s" * 32, "used": {}, "sha256": "0" * 64,
+        "items": [{"id": f"X-{n:02d}", "group": g["id"], "ability": g["abilities"][n % 2], "severe": n % 4 != 0, "applies_if": None, "do": f"不公开的做法第 {n} 号", "expect": f"不公开的预期第 {n} 号"} for n in range(1, 13) for g in [SCEN["groups"][n % 9]]]}
 SHA = "a" * 40; DAY = date(2026, 12, 2)
 
 def facts(**kw):
     F = {"commit": SHA, "exam_date": DAY.isoformat(), "month": "2026-11", "features": {}, "not_applicable": {}, "on_release_branch": True,
-         "parts": {"L-09": [{"id": "R1", "text": "一物一码"}, {"id": "R2", "text": "作废后不能再用"}], "L-10": [{"id": "1", "text": "下单"}], "L-11": gate.draw(SCEN, G, SHA, {}), "L-12": gate.assumptions(G, ASSUME)},
+         "parts": {"L-09": [{"id": "R1", "text": "一物一码"}, {"id": "R2", "text": "作废后不能再用"}], "L-10": [{"id": "1", "text": "下单"}], "L-11": gate.draw(SCEN, G, SHA, {}, (), BANK), "L-12": gate.assumptions(G, ASSUME)},
          "script": {"L-19": {"result": None, "evidence": "检查全部成功"}, "L-20": {"result": "通过", "evidence": "没有新提交"}}}
     F.update(kw); return F
 
@@ -118,12 +120,12 @@ class Decide(unittest.TestCase):
 
 class Scenarios(unittest.TestCase):
     def test_draw_is_reproducible_and_changes_with_the_commit(self):
-        a, b, c = gate.draw(SCEN, G, SHA, {}), gate.draw(SCEN, G, SHA, {}), gate.draw(SCEN, G, "b" * 40, {})
+        pub = lambda c: [x for x in gate.draw(SCEN, G, c, {}, (), BANK) if not x.get("private")]; a, b, c = pub(SHA), pub(SHA), pub("b" * 40)
         self.assertEqual(a, b); self.assertNotEqual([x["id"] for x in a], [x["id"] for x in c])
         self.assertEqual((sum(x["severe"] for x in a), sum(not x["severe"] for x in a)), (G["draw"]["severe"], G["draw"]["normal"]))
 
     def test_every_scenario_can_be_drawn(self):
-        seen = {x["id"] for n in range(400) for x in gate.draw(SCEN, G, f"{n:040x}", {})}; self.assertEqual(seen, {x["id"] for x in SCEN["items"]})
+        seen = {x["id"] for n in range(400) for x in gate.draw(SCEN, G, f"{n:040x}", {}) if not x.get("missing")}; self.assertEqual(seen, {x["id"] for x in SCEN["items"]})
 
     def test_only_declared_features_remove_scenarios(self):
         need = {x["id"] for x in SCEN["items"] if x["applies_if"] == "file_upload"}

@@ -42,4 +42,4 @@ python tools/qr.py <你的仓库路径> --current
 
 准备上线时改用 `--launch <标签或提交>`，见第 11 章。
 
-不填人工条目也能先看脚本判出的部分；想看完整分数，按 `manual.json` 填完再跑 `tools/score.py`。
+不填人工条目也能先看脚本判出的部分；想看完整分数，按 `manual.json` 填完再跑 `tools/score.py`。要正式结果时，用 `tools/issue.py` 出具 PDF。
