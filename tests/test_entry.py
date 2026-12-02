@@ -57,10 +57,18 @@ class Entry(unittest.TestCase):
         a, _ = score.score(self.C, self.CR, self.fill()); b, _ = score.score(self.C, self.CR, self.fill())
         self.assertEqual((a["score"], a["grade"]), (b["score"], b["grade"]))
 
+    def test_score_uses_weights(self):
+        W = {it["id"]: it["weight"] for it in self.C["items"]}; self.assertEqual(sum(W.values()), 200); self.assertEqual({W[i] for i in self.C["red_lines"]}, {3})
+        key = next(x["id"] for x in self.M["items"] if W[x["id"]] == 3); base = next(x["id"] for x in self.M["items"] if W[x["id"]] == 1 and x["id"] not in self.C["not_applicable"]["no_frontend"]); got = []
+        for miss in (key, base):
+            M = self.fill(); next(x for x in M["items"] if x["id"] == miss)["result"] = "未达标"; res, _ = score.score(self.C, self.CR, M); got.append(res)
+        self.assertEqual(got[0]["points"] + 2, got[1]["points"]); self.assertLess(got[0]["score"], got[1]["score"])
+        self.assertEqual(got[0]["points_applicable"], sum(c["points_total"] for c in got[0]["categories"]))
+
     def test_red_line_caps_the_grade(self):
         res, _ = score.score(self.C, self.CR, self.fill())
         self.assertTrue(res["red_lines_failed"])          # 没有 GitHub：1-01、1-02 证据未提供，不能算红线达标
-        self.assertIn(res["grade"], ("差距明显", "不具备交付条件", "材料不足，不定级"))
+        self.assertIn(res["grade"], ("待改进", "不合格", "材料不足，不定级"))
 
 if __name__ == "__main__":
     unittest.main()

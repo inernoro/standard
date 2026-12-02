@@ -1,0 +1,62 @@
+"""文档和数据保持一致：每一条都有做法，编号和链接都有效，版本号到处一样。"""
+import glob, json, os, re, sys, unittest
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")); sys.path.insert(0, os.path.join(ROOT, "tools"))
+import check  # noqa: E402
+
+def text(*p):
+    with open(os.path.join(ROOT, *p), encoding="utf-8") as f: return f.read()
+C, S = json.loads(text("standard", "criteria.json")), json.loads(text("standard", "scenarios.json")); G = C["launch"]
+MD = sorted(glob.glob(os.path.join(ROOT, "*.md")) + glob.glob(os.path.join(ROOT, "handbook", "*.md")) + glob.glob(os.path.join(ROOT, "appendix", "*.md")) + glob.glob(os.path.join(ROOT, "skills", "**", "*.md"), recursive=True))
+rel = lambda p: os.path.relpath(p, ROOT)
+
+class Docs(unittest.TestCase):
+    def test_every_item_has_guidance_in_its_chapter(self):
+        for it in C["items"]:
+            ch = text(*os.path.split(os.path.relpath(glob.glob(os.path.join(ROOT, "handbook", f"{it['category']:02d}-*.md"))[0], ROOT))); h = f"### {it['id']} {it['question']}\n"
+            self.assertEqual(ch.count(h), 1, f"教材缺少或标题不一致：{it['id']}")
+            body = ch.split(h)[1].split("\n#")[0]
+            for k in ("**怎么做**", "**怎么证明**", "**容易错在**"): self.assertIn(k, body, it["id"])
+
+    def test_every_launch_item_is_in_chapter_11(self):
+        ch = text("handbook", "11-launch-exam.md")
+        for it in G["items"]: self.assertIn(it["id"], ch)
+
+    def test_required_assumptions_match_appendix_b(self):
+        b = text("appendix", "B-assumptions.md"); self.assertEqual(re.findall(r"^### (A-\d\d) (.+)$", b, re.M), list(G["required_assumptions"].items()))
+
+    def test_weights(self):
+        n = {w: sum(i["weight"] == w for i in C["items"]) for w in (3, 2, 1)}; self.assertEqual(n, {3: 20, 2: 60, 1: 20})
+
+    def test_ids_are_unique_and_references_exist(self):
+        ids = [i["id"] for i in C["items"]] + [i["id"] for i in G["items"]] + [x["id"] for x in S["items"]] + list(G["required_assumptions"]) + re.findall(r"^### ([CD]-\d\d) ", text("appendix", "C-fallbacks.md") + text("appendix", "D-incidents.md"), re.M)
+        self.assertEqual(len(ids), len(set(ids)))
+        for p in MD:
+            if os.path.basename(p) == "CHANGELOG.md": continue       # 变更记录会提到旧编号
+            for ref in re.findall(r"(?<![\w-])([LSACD]-\d\d)(?![\w-])", text(rel(p))): self.assertIn(ref, ids, f"{rel(p)} 引用了不存在的编号")
+
+    def test_links_work(self):
+        for p in MD:
+            for link in re.findall(r"\]\(([^)\s]+)\)", text(rel(p))):
+                if link.startswith(("http", "#", "mailto")): continue
+                self.assertTrue(os.path.exists(os.path.join(os.path.dirname(p), link.split("#")[0])), f"{rel(p)} 的链接打不开：{link}")
+
+    def test_version_is_the_same_everywhere(self):
+        v = C["version"]; self.assertEqual(check.VERSION, v)
+        r = text("README.md"); self.assertTrue(r.startswith(f"# 研发质量审查标准 v{v}\n")); self.assertIn(f"当前版本 v{v}", r); self.assertIn(f"\n| v{v} |", r)
+        self.assertEqual(re.search(r"^## v([\d.]+)", text("CHANGELOG.md"), re.M).group(1), v)
+
+    def test_counts_in_text(self):
+        r = text("README.md"); self.assertIn(f"{len(G['items'])} 个必考项", r); self.assertIn(f"{len(S['items'])} 个场景", r)
+        self.assertIn(f"抽 {G['draw']['severe']} 个严重的、{G['draw']['normal']} 个一般的", r)
+        self.assertIn(f"随机抽 {sum(G['draw'].values())} 个", next(i for i in G["items"] if i["id"] == "L-11")["pass"])
+
+    def test_quoted_lines_do_not_run_together(self):
+        """引用块里连续两行会被显示成一行（首页开头曾因此挤成一团）。"""
+        for p in MD:
+            if "templates" in p: continue
+            L = text(rel(p)).split("\n")
+            for a, b in zip(L, L[1:]): self.assertFalse(a.startswith("> ") and b.startswith("> "), f"{rel(p)}：{a[:40]}")
+            for a, b in zip(L, L[1:]): self.assertFalse(b.startswith("   **") and a.strip(), f"{rel(p)}：{b[:40]}")
+
+if __name__ == "__main__":
+    unittest.main()

@@ -29,9 +29,10 @@ snapshot.json 字段：
                    兼容旧字段 ticket_regex（等同一条 regex）。
 """
 import calendar, hashlib, json, os, re, subprocess, sys, time, traceback
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-VERSION = "0.3"
+VERSION = "0.4"
 
 # ———————————————————————— 基础 ————————————————————————
 class Ctx:
@@ -45,8 +46,23 @@ class Ctx:
         if check and p.returncode: raise RuntimeError(p.stderr.decode("utf-8", "replace").strip()[:300])
         return p.stdout.decode("utf-8", "replace")
 
+    _cat = None
+    def blob(self, spec):
+        """读取“提交:路径”的内容；用一个常驻的 git cat-file 进程，避免每个文件启动一次 git。"""
+        if "\n" in spec: return self.git("show", spec, check=False)
+        if not self._cat: self._cat = subprocess.Popen(["git", "-C", self.repo, "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self._cat.stdin.write(spec.encode("utf-8") + b"\n"); self._cat.stdin.flush()
+        head = self._cat.stdout.readline().split(b" ")
+        if len(head) != 3 or head[1] not in (b"blob", b"tree", b"commit", b"tag"): return ""      # 文件不存在
+        data = self._cat.stdout.read(int(head[2])); self._cat.stdout.read(1)
+        return data.decode("utf-8", "replace") if head[1] == b"blob" else ""
+
+    def close(self):
+        if self._cat: self._cat.stdin.close(); self._cat.stdout.close(); self._cat.wait(); self._cat = None
+    __del__ = close
+
     def show(self, path):
-        return self.git("show", f"{self.SHA}:{path}", check=False)
+        return self.blob(f"{self.SHA}:{path}")
 
     def put(self, i, result, evidence, detail=None, reason=None):
         r = {"result": result, "evidence": evidence}
@@ -170,7 +186,7 @@ LOCK = re.compile(r"(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|poetry\.
 AI = re.compile(r"^(codex|claude|cursor|copilot|ai|devin|agent)[/-]", re.I)
 CONV = re.compile(r"^(fix|feat|feature|chore|docs|refactor|test|perf|build|ci|style|revert|hotfix)(\(.+?\))?!?[:：]", re.I)
 
-def fetch_prs(c):
+def fetch_prs(c, files=True):
     allpr = {}
     for b in [c.REL] + ([c.DEV] if c.DEV else []):
         d0 = (c.START - timedelta(days=1)).date()
@@ -183,11 +199,11 @@ def fetch_prs(c):
                 if c.START <= m <= c.CUT: x["_base"] = b; allpr[x["number"]] = x
             d0 = d1 + timedelta(days=1)
     sample = sorted(allpr.values(), key=lambda x: (x["mergedAt"], x["number"]), reverse=True)
-    for x in sample:
-        files = gh_json(f"repos/{c.gh}/pulls/{x['number']}/files?per_page=100", paginate=True) or []
-        x["files"] = [{"path": f["filename"], "n": f["additions"] + f["deletions"]} for f in files]
-        if ticket_rules(c.S): x["body"] = (gh_json(f"repos/{c.gh}/pulls/{x['number']}") or {}).get("body") or ""
+    def detail(x):
+        if files: x["files"] = [{"path": f["filename"], "n": f["additions"] + f["deletions"]} for f in gh_json(f"repos/{c.gh}/pulls/{x['number']}/files?per_page=100", paginate=True) or []]
+        if files and ticket_rules(c.S): x["body"] = (gh_json(f"repos/{c.gh}/pulls/{x['number']}") or {}).get("body") or ""
         x["reviews"] = [{"state": r["state"], "login": (r.get("user") or {}).get("login")} for r in (gh_json(f"repos/{c.gh}/pulls/{x['number']}/reviews?per_page=100") or [])]
+    with ThreadPoolExecutor(8) as ex: list(ex.map(detail, sample))     # 并行读取；顺序由 sample 决定，不影响结果
     return sample
 
 def ticket_rules(S):
@@ -361,7 +377,7 @@ def check_size(c, langs):
     if not src: c.put("8-05", "待人工", "没有识别到主代码源文件", reason="语言暂不支持"); return
     big = []
     for p in src:
-        if c.git("cat-file", "-p", f"{c.SHA}:{p}", check=False).count("\n") > 1000: big.append(p)
+        if c.show(p).count("\n") > 1000: big.append(p)
     pct = 100 * len(big) / len(src)
     c.put("8-05", "达标" if pct <= 2 else "未达标", f"主代码源文件 {len(src)} 个（{langs}），超过 1000 行 {len(big)} 个，占 {pct:.2f}%", big[:30])
 

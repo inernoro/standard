@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""从 standard/criteria.json（唯一数据源）生成 README 的“检查清单”一节，并同步技能包里的标准副本。
+"""从 standard/criteria.json（唯一数据源）生成 README 的“检查清单”和“必考清单”，并同步技能包里的标准副本。
 用法：python tools/render_standard.py          写入
       python tools/render_standard.py --check  只检查是否一致（不一致退出码 1，测试和 CI 用）"""
 import json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START, END = "<!-- criteria:start -->", "<!-- criteria:end -->"
+LSTART, LEND = "<!-- launch:start -->", "<!-- launch:end -->"
+CSTART, CEND = "<!-- categories:start -->", "<!-- categories:end -->"
+RSTART, REND = "<!-- repo-only:start -->", "<!-- repo-only:end -->"
 JUDGE = {"script": "脚本", "manual": "人工", "script+manual": "脚本＋人工"}
 
 def render(C):
@@ -12,33 +15,69 @@ def render(C):
     for cat in C["categories"]:
         its = [i for i in C["items"] if i["category"] == cat["id"]]
         assert len(its) == cat["count"], (cat, len(its))
-        out += [f"### {cat['id']} {cat['name']}（{cat['count']}）", "", "| 编号 | 问题 | 怎样算达标 | 去哪看 | 判定 |", "|---|---|---|---|---|"]
-        out += [f"| {i['id']} | {i['question']} | {i['pass']} | {i['where']} | {JUDGE[i['judge']]} |" for i in its]
+        out += [f"### {cat['id']} {cat['name']}（{cat['count']} 条，权重 {sum(i['weight'] for i in its)}）", "", "| 编号 | 权重 | 问题 | 怎样算达标 | 去哪看 | 判定 |", "|---|---|---|---|---|---|"]
+        out += [f"| {i['id']} | {i['weight']}{' 红线' if i['red_line'] else ''} | {i['question']} | {i['pass']} | {i['where']} | {JUDGE[i['judge']]} |" for i in its]
         out.append("")
     return "\n".join(out).rstrip() + "\n"
 
+def render_categories(C):
+    W = lambda c, n=None: sum(i["weight"] if n is None else i["weight"] == n for i in C["items"] if i["category"] == c["id"])
+    total = sum(W(c) for c in C["categories"]); out = ["| 大类 | 问的是什么 | 条数 | 其中关键 | 权重 | 占比 |", "|---:|---|---:|---:|---:|---:|"]
+    out += [f"| {c['id']} | {c['name']} | {c['count']} | {W(c, 3)} | {W(c)} | {100 * W(c) / total:.1f}% |" for c in C["categories"]]
+    return "\n".join(out + [f"| | **合计** | **{len(C['items'])}** | **{sum(W(c, 3) for c in C['categories'])}** | **{total}** | **100%** |"]) + "\n"
+
+def render_scenarios(S, G):
+    out = ["# 附录 A 场景库", "", "<!-- 由 tools/render_standard.py 从 standard/scenarios.json 生成，不要手工改 -->", "",
+           f"对应考核：L-11。共 {len(S['items'])} 个场景，其中严重 {sum(x['severe'] for x in S['items'])} 个。", "",
+           "用户不会按我们设想的顺序操作。这些场景就是真实用户、真实网络和真实故障会做的事。", "", "## 怎么用", "",
+           "- **平时**：改到哪个功能，就从对应的组里挑相关场景做一遍。能自动化的写成测试，以后每次都会跑。",
+           "- **验收前**：把适用的场景全部过一遍，每个记下结果、证据和版本。",
+           f"- **大考**：脚本按上线提交号随机抽 {G['draw']['severe']} 个严重的、{G['draw']['normal']} 个一般的。规则见标准第九节。",
+           "- **交给 AI 测**：给它代码仓库、隔离的测试环境和测试账号。要求它记录每一次失败、按严重程度排序，没得到同意之前不修改；做不了的写出步骤，不能说已通过。",
+           "- **只在测试环境做**。输错密码、并发、断网、写满磁盘这类操作，不要在生产环境试。", "",
+           "“什么时候不用做”只看项目约定里的声明：明确写了没有，才不用做。", ""]
+    for g in S["groups"]:
+        its = [x for x in S["items"] if x["group"] == g["id"]]
+        out += [f"## {g['id']} 组：{g['name']}（{len(its)}）", "", "| 编号 | 程度 | 场景 | 怎么做 | 应该看到什么 | 什么时候不用做 |", "|---|---|---|---|---|---|"]
+        out += [f"| {x['id']} | {'严重' if x['severe'] else '一般'} | {x['title']} | {x['do']} | {x['expect']} | {'没有' + G['features'][x['applies_if']] if x['applies_if'] else '—'} |" for x in its] + [""]
+    return "\n".join(out).rstrip() + "\n"
+
+def render_launch(G):
+    na = lambda i: "约定声明没有" + G["features"][i["applies_if"]].strip() if i["applies_if"] else "—"
+    out = ["| 编号 | 方面 | 问题 | 怎样算通过 | 去哪看 | 什么时候不适用 |", "|---|---|---|---|---|---|"]
+    out += [f"| {i['id']} | {i['area']} | {i['question']} | {i['pass']} | {i['where']} | {na(i)} |" for i in G["items"]]
+    return "\n".join(out) + "\n"
+
+def between(text, start, end, body):
+    i, j = text.index(start), text.index(end)
+    return text[:i + len(start)] + "\n\n" + body + "\n" + text[j:]
+
 def skill_copy(readme):
-    # 技能包里的副本：去掉只在仓库首页有意义的指引行
-    return "\n".join(l for l in readme.split("\n") if not l.startswith("> 公共检查脚本") and not l.startswith("> 评审技能包") and not l.startswith("> 教材"))
+    # 技能包里的副本：去掉只在仓库首页有意义的部分，链接改成技能包里的位置
+    s = readme[:readme.index(RSTART)] + readme[readme.index(REND) + len(REND) + 1:]
+    s = re.sub(r"\]\((tools|standard)/", r"](../\1/", s)
+    return re.sub(r"\]\((CHANGELOG|CONTRIBUTING)\.md\)", r"](https://github.com/inernoro/standard/blob/main/\1.md)", s)
 
 SKILL = os.path.join(ROOT, "skills", "delivery-quality-review")
 # 技能包要能单独复制使用：目录结构与仓库一致（tools/ 与 standard/），教材放在 references/handbook/
-COPIES = [(f"tools/{n}", f"tools/{n}") for n in ("check.py", "qr.py", "score.py")] + [("standard/criteria.json", "standard/criteria.json"), ("tools/snapshot.example.json", "templates/snapshot.json")]
+COPIES = [(f"tools/{n}", f"tools/{n}") for n in ("check.py", "qr.py", "score.py", "gate.py")] + [("standard/criteria.json", "standard/criteria.json"), ("standard/scenarios.json", "standard/scenarios.json"), ("tools/snapshot.example.json", "templates/snapshot.json")]
 
 def wanted(readme_new):
     out = {os.path.join(SKILL, "references", "standard.md"): skill_copy(readme_new)}
     for src, dst in COPIES: out[os.path.join(SKILL, dst)] = open(os.path.join(ROOT, src), encoding="utf-8").read()
-    hb = os.path.join(ROOT, "handbook")
-    for n in sorted(os.listdir(hb)):
-        if n.endswith(".md"): out[os.path.join(SKILL, "references", "handbook", n)] = open(os.path.join(hb, n), encoding="utf-8").read()
+    C, S = (json.load(open(os.path.join(ROOT, "standard", n), encoding="utf-8")) for n in ("criteria.json", "scenarios.json"))
+    scen = render_scenarios(S, C["launch"]); out[os.path.join(ROOT, "appendix", "A-scenarios.md")] = scen
+    out[os.path.join(SKILL, "references", "appendix", "A-scenarios.md")] = scen
+    for d in ("handbook", "appendix"):
+        for n in sorted(os.listdir(os.path.join(ROOT, d))):
+            if n.endswith(".md") and n != "A-scenarios.md": out[os.path.join(SKILL, "references", d, n)] = open(os.path.join(ROOT, d, n), encoding="utf-8").read()
     return out
 
 def main(check):
     C = json.load(open(os.path.join(ROOT, "standard", "criteria.json"), encoding="utf-8"))
     assert len(C["items"]) == 100 and len({i["id"] for i in C["items"]}) == 100
     rp = os.path.join(ROOT, "README.md"); readme = open(rp, encoding="utf-8").read()
-    i, j = readme.index(START), readme.index(END)
-    new = readme[:i + len(START)] + "\n\n" + render(C) + "\n" + readme[j:]
+    new = between(between(between(readme, START, END, render(C)), LSTART, LEND, render_launch(C["launch"])), CSTART, CEND, render_categories(C))
     files = wanted(new)
     if check:
         bad = ([rp] if new != readme else []) + [p for p, s in files.items() if not os.path.exists(p) or open(p, encoding="utf-8").read() != s]

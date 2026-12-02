@@ -21,5 +21,71 @@
    "type": "commit",
    "pattern": "(fix|close)s?\\s+#\\d+"
   }
+ ],
+ "features": {
+  "accounts": true,
+  "money": true,
+  "limited_stock": false,
+  "external_partners": true,
+  "database": true,
+  "web_ui": true,
+  "file_upload": false,
+  "messages": true
+ },
+ "business_rules": [
+  {
+   "id": "R1",
+   "rule": "同一张券只能核销一次"
+  },
+  {
+   "id": "R2",
+   "rule": "已作废的单据不能再发货"
+  }
+ ],
+ "core_journeys": [
+  {
+   "id": "J1",
+   "name": "用户登录、下单、支付、看到订单"
+  }
+ ],
+ "target_load": "下单每秒 50 次，95% 的请求在 500 毫秒内返回",
+ "assumptions": [
+  {
+   "id": "A-01",
+   "if_broken": "所有接口默认要求登录；后台、监控和调试端口只绑定内部地址，启动时发现对外开放就拒绝启动"
+  },
+  {
+   "id": "A-02",
+   "if_broken": "启动时检查版本、数据库结构和必填配置，不满足就停止启动并写明缺什么"
+  },
+  {
+   "id": "A-03",
+   "if_broken": "超时 3 秒，失败进入待确认清单，先查询再重发，每天对账"
+  },
+  {
+   "id": "A-04",
+   "if_broken": "按客户限流；超过能力时先关报表和导出"
+  },
+  {
+   "id": "A-05",
+   "if_broken": "批量操作显示影响条数并要求第二人批准，删除的数据保留 30 天"
+  },
+  {
+   "id": "A-06",
+   "if_broken": "密钥 10 分钟内可更换，登录凭证最长 2 小时有效"
+  },
+  {
+   "id": "A-07",
+   "if_broken": "数据库约束守住底线，单条数据异常不影响整页，每天自查一次"
+  },
+  {
+   "id": "A-08",
+   "if_broken": "10 分钟没人响应就转给下一个人，补救卡让不熟悉的人也能照着做"
+  },
+  {
+   "id": "P-01",
+   "assume": "同一个仓库同一时间只有一个人盘点",
+   "if_broken": "盘点单有版本号，后提交的人会收到冲突提示"
+  }
  ]
 }

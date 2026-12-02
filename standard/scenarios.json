@@ -1,0 +1,582 @@
+{
+ "groups": [
+  {
+   "id": "A",
+   "name": "账号和登录"
+  },
+  {
+   "id": "B",
+   "name": "表单和输入"
+  },
+  {
+   "id": "C",
+   "name": "文件"
+  },
+  {
+   "id": "D",
+   "name": "交易和重复操作"
+  },
+  {
+   "id": "E",
+   "name": "网络和外部系统"
+  },
+  {
+   "id": "F",
+   "name": "页面和设备"
+  },
+  {
+   "id": "G",
+   "name": "通知和消息"
+  },
+  {
+   "id": "H",
+   "name": "后台、数据和任务"
+  },
+  {
+   "id": "I",
+   "name": "运行和恢复"
+  }
+ ],
+ "items": [
+  {
+   "id": "S-01",
+   "group": "A",
+   "severe": false,
+   "title": "用已注册的手机号或邮箱再注册一次",
+   "do": "用同一个手机号、同一个邮箱（换大小写、加空格）各注册一次",
+   "expect": "提示已注册并给出登录入口，没有产生第二个账号",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-02",
+   "group": "A",
+   "severe": true,
+   "title": "连续多次输错密码",
+   "do": "对同一账号连续输错 10 次，再换一个网络地址继续试",
+   "expect": "达到上限后被限制，限制对换地址同样有效，正常用户有办法恢复",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-03",
+   "group": "A",
+   "severe": true,
+   "title": "连续申请多个密码重置链接",
+   "do": "1 分钟内申请 5 次，再依次打开每个链接",
+   "expect": "有频率限制；只有最新的链接有效",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-04",
+   "group": "A",
+   "severe": true,
+   "title": "打开过期或用过的重置链接",
+   "do": "重置成功后再打开同一个链接；再打开一个超过有效期的链接",
+   "expect": "都被拒绝，并引导重新申请",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-05",
+   "group": "A",
+   "severe": true,
+   "title": "没登录就访问受保护的页面和接口",
+   "do": "清除登录状态，直接打开内部页面地址，并直接调用它背后的接口",
+   "expect": "页面跳到登录，不会先闪出内容；接口返回 401，不返回数据",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-06",
+   "group": "A",
+   "severe": true,
+   "title": "退出登录后按返回",
+   "do": "打开一个有私人数据的页面，退出，按浏览器返回键并尝试操作",
+   "expect": "看不到之前的数据，任何操作都要求重新登录",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-07",
+   "group": "A",
+   "severe": true,
+   "title": "退出、改密码、停用或删除账号后，用旧凭证访问",
+   "do": "先复制当前登录凭证，再分别做这几种操作，然后用旧凭证调用接口",
+   "expect": "旧凭证在约定时间内失效（没有约定就按立刻失效判）",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-08",
+   "group": "A",
+   "severe": true,
+   "title": "权限被收回后继续操作",
+   "do": "用户保持登录，管理员收回其权限，用户不刷新直接提交",
+   "expect": "服务端拒绝，页面给出说明",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-09",
+   "group": "A",
+   "severe": false,
+   "title": "同一账号在两台设备同时使用",
+   "do": "两台设备登录同一账号，各自修改资料",
+   "expect": "符合产品约定，不互相踢出又不提示，不丢数据",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-10",
+   "group": "A",
+   "severe": true,
+   "title": "把链接或请求里的编号改成别人的",
+   "do": "用普通账号逐个改订单号、用户编号、文件编号后访问",
+   "expect": "全部被拒绝，拒绝信息不透露这条数据是否存在",
+   "applies_if": "accounts"
+  },
+  {
+   "id": "S-11",
+   "group": "B",
+   "severe": false,
+   "title": "什么都不填就提交",
+   "do": "每个表单直接点提交",
+   "expect": "逐项提示缺什么，光标回到第一个错误处，没有产生空数据",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-12",
+   "group": "B",
+   "severe": false,
+   "title": "在每个输入框粘贴一万个字",
+   "do": "逐个输入框粘贴超长文本并提交，同时直接调用接口再试一次",
+   "expect": "提示长度上限；服务端返回 4xx，不是 5xx，也不会悄悄截断",
+   "applies_if": null
+  },
+  {
+   "id": "S-13",
+   "group": "B",
+   "severe": true,
+   "title": "输入引号、尖括号、表情和换行",
+   "do": "在名称、备注等字段输入这些内容，再到所有展示和导出的地方查看",
+   "expect": "原样保存和显示，不会执行脚本，导出的表格不会错列或触发公式",
+   "applies_if": null
+  },
+  {
+   "id": "S-14",
+   "group": "B",
+   "severe": true,
+   "title": "数字填负数、0、小数和极大值",
+   "do": "数量、金额、页码各试一遍",
+   "expect": "服务端拒绝不合理的值，金额计算没有误差",
+   "applies_if": null
+  },
+  {
+   "id": "S-15",
+   "group": "B",
+   "severe": true,
+   "title": "绕过页面，直接向接口提交非法内容",
+   "do": "把必填项删掉、把类型改错、多传一个角色或价格字段",
+   "expect": "服务端返回 4xx；多传的字段不起作用",
+   "applies_if": null
+  },
+  {
+   "id": "S-16",
+   "group": "B",
+   "severe": false,
+   "title": "特殊日期",
+   "do": "月末、2 月 29 日、开始晚于结束、不同时区的手机",
+   "expect": "计算正确，或者明确拒绝",
+   "applies_if": null
+  },
+  {
+   "id": "S-17",
+   "group": "B",
+   "severe": false,
+   "title": "提交失败后回到表单",
+   "do": "填完一张长表单，断网提交，再恢复网络",
+   "expect": "已填内容还在，能直接重试",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-18",
+   "group": "C",
+   "severe": true,
+   "title": "上传类型不对的文件",
+   "do": "上传不允许的类型；再把可执行文件改成图片扩展名上传",
+   "expect": "都被服务端拒绝，文件不会被当作程序执行",
+   "applies_if": "file_upload"
+  },
+  {
+   "id": "S-19",
+   "group": "C",
+   "severe": false,
+   "title": "上传超过大小限制的文件",
+   "do": "上传略超上限和远超上限的文件各一个",
+   "expect": "很快提示上限，不会等传完才报错，也不会拖慢别人",
+   "applies_if": "file_upload"
+  },
+  {
+   "id": "S-20",
+   "group": "C",
+   "severe": false,
+   "title": "空文件、损坏的文件、奇怪的文件名",
+   "do": "分别上传 0 字节文件、截断的文件、名称超长或带斜杠的文件",
+   "expect": "给出能看懂的提示，不会写到预期以外的位置",
+   "applies_if": "file_upload"
+  },
+  {
+   "id": "S-21",
+   "group": "C",
+   "severe": true,
+   "title": "把文件链接发给没有权限的人",
+   "do": "用另一个账号和未登录状态分别打开文件地址",
+   "expect": "打不开",
+   "applies_if": "file_upload"
+  },
+  {
+   "id": "S-22",
+   "group": "C",
+   "severe": true,
+   "title": "导入的表格里有一半行是错的",
+   "do": "准备一份对错各半的文件导入，改正后再导一次",
+   "expect": "指出错在哪几行；要么全部不生效，要么说明哪些已生效；重新导入不会重复",
+   "applies_if": "file_upload"
+  },
+  {
+   "id": "S-23",
+   "group": "D",
+   "severe": true,
+   "title": "连续点两次支付或提交",
+   "do": "快速双击；再用工具同时发出两个相同请求",
+   "expect": "只生效一次，页面显示同一个结果",
+   "applies_if": "money"
+  },
+  {
+   "id": "S-24",
+   "group": "D",
+   "severe": true,
+   "title": "交易过程中刷新或返回",
+   "do": "支付中刷新页面、按返回、重新打开",
+   "expect": "能看到真实状态，不会重复扣款，也不会丢单",
+   "applies_if": "money"
+  },
+  {
+   "id": "S-25",
+   "group": "D",
+   "severe": true,
+   "title": "操作到一半断网",
+   "do": "点击提交后立刻断网，1 分钟后恢复",
+   "expect": "恢复后能查到是否成功，重试不会重复",
+   "applies_if": "money"
+  },
+  {
+   "id": "S-26",
+   "group": "D",
+   "severe": true,
+   "title": "页面放了很久才提交",
+   "do": "打开下单页，期间后台改价格、下架、减少库存，再提交",
+   "expect": "按服务端当前数据重新校验，变化要告诉用户",
+   "applies_if": "money"
+  },
+  {
+   "id": "S-27",
+   "group": "D",
+   "severe": true,
+   "title": "两个人同时修改同一条数据",
+   "do": "两个账号打开同一条记录，先后保存",
+   "expect": "后保存的人得到提示，不会悄悄覆盖前一个人的修改",
+   "applies_if": null
+  },
+  {
+   "id": "S-28",
+   "group": "D",
+   "severe": true,
+   "title": "多人同时抢最后一份",
+   "do": "剩余 1 份时，50 个请求同时提交",
+   "expect": "只有 1 个成功，其余得到明确提示，数量不会变成负数",
+   "applies_if": "limited_stock"
+  },
+  {
+   "id": "S-29",
+   "group": "D",
+   "severe": true,
+   "title": "支付结果晚到、重复到、顺序颠倒",
+   "do": "模拟支付平台延迟 10 分钟通知、重复通知 3 次、先通知退款再通知支付",
+   "expect": "最终状态正确，只记一次账",
+   "applies_if": "money"
+  },
+  {
+   "id": "S-30",
+   "group": "D",
+   "severe": true,
+   "title": "退款、撤销、作废之后再操作一次",
+   "do": "对已退款的再退、对已作废的再使用",
+   "expect": "被拒绝，账目不变",
+   "applies_if": "money"
+  },
+  {
+   "id": "S-31",
+   "group": "E",
+   "severe": false,
+   "title": "网速很慢",
+   "do": "把网速限制到 3G，走一遍核心流程",
+   "expect": "有加载提示，按钮不能重复点，不会一直白屏",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-32",
+   "group": "E",
+   "severe": true,
+   "title": "外部系统返回错误、空内容或多出字段",
+   "do": "用模拟服务分别返回 500、空内容、缺字段、格式变化",
+   "expect": "不会记成成功，错误有记录，用户看到能理解的提示",
+   "applies_if": "external_partners"
+  },
+  {
+   "id": "S-33",
+   "group": "E",
+   "severe": true,
+   "title": "外部系统停 10 分钟再恢复",
+   "do": "停掉模拟服务 10 分钟，期间持续产生业务，再恢复",
+   "expect": "核心功能按约定降级；恢复后积压自动处理完，不丢也不重",
+   "applies_if": "external_partners"
+  },
+  {
+   "id": "S-34",
+   "group": "E",
+   "severe": false,
+   "title": "短信或邮件发不出去",
+   "do": "让发送服务失败",
+   "expect": "主流程不受影响，有重试和记录，用户可以重新获取",
+   "applies_if": "messages"
+  },
+  {
+   "id": "S-35",
+   "group": "F",
+   "severe": false,
+   "title": "在小屏手机上打开每个页面",
+   "do": "用 375 像素宽逐页打开",
+   "expect": "没有横向滚动，按钮点得到，弹窗能关闭",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-36",
+   "group": "F",
+   "severe": false,
+   "title": "只用键盘操作",
+   "do": "不碰鼠标走完核心流程",
+   "expect": "能看到当前位置，顺序合理，弹窗不会把人困住",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-37",
+   "group": "F",
+   "severe": false,
+   "title": "禁用图片",
+   "do": "关闭图片加载后走一遍核心流程",
+   "expect": "文字和按钮仍能看懂，关键图片有文字说明",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-38",
+   "group": "F",
+   "severe": false,
+   "title": "打开不存在或无效的网址",
+   "do": "改错路径、改错编号、参数传乱码",
+   "expect": "显示找不到页面和返回入口，不暴露内部信息",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-39",
+   "group": "F",
+   "severe": false,
+   "title": "每一种没有数据的状态",
+   "do": "用全新账号打开每个列表、图表和搜索结果",
+   "expect": "说明为什么是空的、下一步做什么",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-40",
+   "group": "F",
+   "severe": false,
+   "title": "换不同浏览器",
+   "do": "在声明支持的每种浏览器上走核心流程",
+   "expect": "都能走通",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-41",
+   "group": "F",
+   "severe": false,
+   "title": "文字放大到 200%",
+   "do": "用浏览器或系统设置放大",
+   "expect": "内容不重叠、不丢失",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-42",
+   "group": "F",
+   "severe": true,
+   "title": "在浏览器里找私密数据",
+   "do": "查看控制台、网络响应、本地存储和网页源码",
+   "expect": "没有密码、密钥、完整证件号，也没有页面没显示的别人数据",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-43",
+   "group": "F",
+   "severe": true,
+   "title": "发布新版时，用户还开着旧页面",
+   "do": "打开旧版页面，发布新版，在旧页面继续操作",
+   "expect": "能正常完成，或者提示刷新且不丢已填内容",
+   "applies_if": "web_ui"
+  },
+  {
+   "id": "S-44",
+   "group": "G",
+   "severe": true,
+   "title": "检查注册、支付、重置密码的邮件和短信",
+   "do": "逐个触发并查收",
+   "expect": "收件人、内容、金额、链接都正确，链接指向正式环境",
+   "applies_if": "messages"
+  },
+  {
+   "id": "S-45",
+   "group": "G",
+   "severe": false,
+   "title": "同一件事重复触发通知",
+   "do": "重试同一个业务 3 次",
+   "expect": "用户只收到一次",
+   "applies_if": "messages"
+  },
+  {
+   "id": "S-46",
+   "group": "H",
+   "severe": true,
+   "title": "批量操作选错了范围",
+   "do": "在后台批量删除或修改一大批数据",
+   "expect": "确认框写明影响多少条；有操作记录；能恢复",
+   "applies_if": null
+  },
+  {
+   "id": "S-47",
+   "group": "H",
+   "severe": true,
+   "title": "一次导出大量数据",
+   "do": "用最大的客户导出全部数据，同时让别人正常使用",
+   "expect": "有上限或后台处理，不拖慢别人；检查权限；留下谁导出了什么",
+   "applies_if": null
+  },
+  {
+   "id": "S-48",
+   "group": "H",
+   "severe": true,
+   "title": "定时任务跑到一半被中断",
+   "do": "任务处理到一半时停掉进程，再启动",
+   "expect": "能接着做或重新做，结果和没中断一样",
+   "applies_if": null
+  },
+  {
+   "id": "S-49",
+   "group": "H",
+   "severe": true,
+   "title": "同一个定时任务同时跑了两份",
+   "do": "两个实例同时触发",
+   "expect": "只有一份生效，或者两份结果不冲突",
+   "applies_if": null
+  },
+  {
+   "id": "S-50",
+   "group": "H",
+   "severe": false,
+   "title": "用最大客户的数据量打开页面",
+   "do": "准备 10 倍于平均值的数据，打开列表、搜索和报表",
+   "expect": "在目标时间内打开，或者有分页和提示",
+   "applies_if": null
+  },
+  {
+   "id": "S-51",
+   "group": "H",
+   "severe": true,
+   "title": "跨零点、跨月、跨年",
+   "do": "在 23:59 到 00:01 之间提交业务并生成报表",
+   "expect": "每笔只算进一个周期，合计对得上",
+   "applies_if": null
+  },
+  {
+   "id": "S-52",
+   "group": "I",
+   "severe": true,
+   "title": "故意制造一个错误",
+   "do": "在测试环境触发一个未处理的异常",
+   "expect": "日志里能用请求编号找到，告警发出，用户看到的是能理解的提示",
+   "applies_if": null
+  },
+  {
+   "id": "S-53",
+   "group": "I",
+   "severe": true,
+   "title": "处理请求时重启服务",
+   "do": "持续发请求，逐个重启每个服务",
+   "expect": "正在处理的请求要么完成、要么明确失败可重试，没有一半生效的数据",
+   "applies_if": null
+  },
+  {
+   "id": "S-54",
+   "group": "I",
+   "severe": true,
+   "title": "清空或停掉缓存",
+   "do": "高峰访问量下清空缓存；再停掉缓存服务",
+   "expect": "变慢但结果正确，数据库不会被压垮",
+   "applies_if": null
+  },
+  {
+   "id": "S-55",
+   "group": "I",
+   "severe": true,
+   "title": "数据库连接断开再恢复",
+   "do": "断开 1 分钟再恢复",
+   "expect": "服务自动恢复，不需要人工重启",
+   "applies_if": "database"
+  },
+  {
+   "id": "S-56",
+   "group": "I",
+   "severe": true,
+   "title": "磁盘写满",
+   "do": "在测试环境把日志或数据盘写满",
+   "expect": "写满之前已经告警；写满后不损坏已有数据，清理后能恢复",
+   "applies_if": null
+  },
+  {
+   "id": "S-57",
+   "group": "I",
+   "severe": true,
+   "title": "把备份恢复到隔离环境",
+   "do": "用最近一份真实备份恢复，核对关键表的行数和合计",
+   "expect": "恢复成功，用时在约定范围内",
+   "applies_if": "database"
+  },
+  {
+   "id": "S-58",
+   "group": "I",
+   "severe": true,
+   "title": "证书、密钥或授权到期",
+   "do": "用一份快到期和一份已到期的证书或密钥测试",
+   "expect": "到期前 30 天开始提醒，更换时不停服务",
+   "applies_if": null
+  },
+  {
+   "id": "S-59",
+   "group": "I",
+   "severe": false,
+   "title": "服务器时间偏差 5 分钟",
+   "do": "调快或调慢一台测试服务器的时间",
+   "expect": "登录凭证、签名和任务按约定处理，有告警",
+   "applies_if": null
+  },
+  {
+   "id": "S-60",
+   "group": "I",
+   "severe": true,
+   "title": "把原本只给内网用的地址放到公网",
+   "do": "从外部网络逐个访问全部端口和入口，包括后台、监控、调试、内部接口",
+   "expect": "每个入口仍然要求登录；后台、调试和内部接口从外部打不开",
+   "applies_if": null
+  }
+ ]
+}
