@@ -67,6 +67,14 @@ class Docs(unittest.TestCase):
         self.assertIn(f"抽 {G['draw']['severe']} 个严重的、{G['draw']['normal']} 个一般的，再从**不公开的独立题库**抽 {G['draw']['private']} 个，一共 {sum(G['draw'].values())} 个", r)
         self.assertIn(f"随机抽 {sum(G['draw'].values())} 个", next(i for i in G["items"] if i["id"] == "L-11")["pass"])
 
+    def test_rulings_are_usable(self):
+        """裁定表：编号存在，情况不重复，每一条都说清楚怎么判、管哪些条目。"""
+        ids = {i["id"] for i in C["items"] + G["items"]}; RU = C["rulings"]; self.assertEqual(len(RU), len({r["when"] for r in RU}))
+        for r in RU:
+            self.assertTrue(r["then"] and (r["items"] or r.get("scope")), r["when"]); self.assertLessEqual(set(r["items"]), ids, r["when"]); self.assertNotIn("|", r["when"] + r["then"])
+            self.assertFalse(r["items"] and r.get("scope"), "有具体编号的，范围由脚本生成：" + r["when"])
+        r = text("README.md").split("<!-- rulings:start -->")[1].split("<!-- rulings:end -->")[0]; self.assertEqual(r.count("\n| "), len(RU) + 1)
+
     def test_quoted_lines_do_not_run_together(self):
         """引用块里连续两行会被显示成一行（首页开头曾因此挤成一团）。"""
         for p in MD:

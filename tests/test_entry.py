@@ -36,6 +36,13 @@ class Entry(unittest.TestCase):
         ids = set(self.CR["results"]) | {x["id"] for x in self.M["items"]}
         self.assertEqual(ids, {it["id"] for it in self.C["items"]})
 
+    def test_rulings_are_next_to_the_item(self):
+        """评审填表时就能看到裁定：具体编号的列在那一条下面，管所有条目的放在开头。"""
+        RU = self.C["rulings"]; self.assertEqual(len(self.M["rulings_for_all"]), sum(r.get("scope") == "全部条目" for r in RU)); self.assertTrue(any("反例" in x for x in self.M["rulings_for_all"]))
+        got = {x["id"]: x["rulings"] for x in self.M["items"]}
+        for i, v in got.items(): self.assertEqual(len(v), sum(i in r["items"] for r in RU), i)
+        self.assertTrue(any("发布分支和开发分支一起看" in x for x in got["6-02"])); self.assertEqual(got["6-01"], [])
+
     def test_missing_manual_result_blocks_scoring(self):
         M = self.fill(); M["items"][0]["result"] = ""
         res, err = score.score(self.C, self.CR, M)

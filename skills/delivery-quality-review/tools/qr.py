@@ -93,8 +93,9 @@ def main():
         r = c.R.get(it["id"])
         if r and r["result"] in ("达标", "未达标", "证据未提供", "不适用"): continue
         todo.append({"id": it["id"], "question": it["question"], "pass": it["pass"], "where": it["where"],
-                     "script": r or None, "result": carry.get(it["id"], ("", ""))[0], "evidence": carry.get(it["id"], ("", ""))[1]})
-    json.dump({"note": "逐条填写 result（达标／未达标／证据未提供）和 evidence（命令＋输出、文件＋行号或平台记录编号）。不要改 id，不要删条目。填完运行 tools/score.py。",
+                     "rulings": [f"{x['when']}：{x['then']}" for x in C["rulings"] if it["id"] in x["items"]], "script": r or None, "result": carry.get(it["id"], ("", ""))[0], "evidence": carry.get(it["id"], ("", ""))[1]})
+    json.dump({"note": "逐条填写 result（达标／未达标／证据未提供）和 evidence（命令＋输出、文件＋行号或平台记录编号）。先看 rulings（这一条的裁定），符合就直接按它判。不要改 id，不要删条目。填完运行 tools/score.py。",
+               "rulings_for_all": [f"{x['when']}：{x['then']}" for x in C["rulings"] if x.get("scope") == "全部条目"],
                "items": todo}, open(os.path.join(out, "manual.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     if not os.path.exists(os.path.join(out, "review.json")): dump(review.BLANK, os.path.join(out, "review.json"))
     if a.launch:

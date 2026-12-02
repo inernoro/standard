@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从 standard/criteria.json（唯一数据源）生成 README 的“检查清单”和“必考清单”，并同步技能包里的标准副本。
+"""从 standard/criteria.json（唯一数据源）生成 README 的“检查清单”“裁定表”和“必考清单”，并同步技能包里的标准副本。
 用法：python tools/render_standard.py          写入
       python tools/render_standard.py --check  只检查是否一致（不一致退出码 1，测试和 CI 用）"""
 import json, os, re, sys
@@ -7,6 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START, END = "<!-- criteria:start -->", "<!-- criteria:end -->"
 LSTART, LEND = "<!-- launch:start -->", "<!-- launch:end -->"
 CSTART, CEND = "<!-- categories:start -->", "<!-- categories:end -->"
+USTART, UEND = "<!-- rulings:start -->", "<!-- rulings:end -->"
 RSTART, REND = "<!-- repo-only:start -->", "<!-- repo-only:end -->"
 JUDGE = {"script": "脚本", "manual": "人工", "script+manual": "脚本＋人工"}
 
@@ -64,6 +65,19 @@ def render_sources(C, R):
     P = C["same_cause"]; out += ["", "## 同一件事，不重复扣分", "", P["note"], "", "| 两条都没做到时 | 为什么是同一件事 |", "|---|---|"] + [f"| {a}、{b} | {w} |" for a, b, w in P["pairs"]]
     return "\n".join(out).rstrip() + "\n"
 
+def span(ids, order):
+    """连续三个以上的编号写成 1-07～1-09。"""
+    out, n = [], 0
+    while n < len(ids):
+        m = n
+        while m + 1 < len(ids) and ids[m + 1][:-2] == ids[m][:-2] and order.index(ids[m + 1]) == order.index(ids[m]) + 1: m += 1
+        out += [f"{ids[n]}～{ids[m]}"] if m - n >= 2 else ids[n:m + 1]; n = m + 1
+    return "、".join(out)
+
+def render_rulings(C):
+    order = [i["id"] for i in C["items"] + C["launch"]["items"]]
+    return "\n".join(["| 情况 | 判定 | 涉及条目 |", "|---|---|---|"] + [f"| {r['when']} | {r['then']} | {r.get('scope') or span(r['items'], order)} |" for r in C["rulings"]]) + "\n"
+
 def render_launch(G):
     na = lambda i: "约定声明没有" + G["features"][i["applies_if"]].strip() if i["applies_if"] else "—"
     out = ["| 编号 | 方面 | 问题 | 怎样算通过 | 去哪看 | 什么时候不适用 |", "|---|---|---|---|---|---|"]
@@ -101,7 +115,8 @@ def main(check):
     C = json.load(open(os.path.join(ROOT, "standard", "criteria.json"), encoding="utf-8"))
     assert len(C["items"]) == 100 and len({i["id"] for i in C["items"]}) == 100
     rp = os.path.join(ROOT, "README.md"); readme = open(rp, encoding="utf-8").read()
-    new = between(between(between(readme, START, END, render(C)), LSTART, LEND, render_launch(C["launch"])), CSTART, CEND, render_categories(C))
+    new = readme
+    for x in ((START, END, render(C)), (USTART, UEND, render_rulings(C)), (LSTART, LEND, render_launch(C["launch"])), (CSTART, CEND, render_categories(C))): new = between(new, *x)
     files = wanted(new)
     if check:
         bad = ([rp] if new != readme else []) + [p for p, s in files.items() if not os.path.exists(p) or open(p, encoding="utf-8").read() != s]

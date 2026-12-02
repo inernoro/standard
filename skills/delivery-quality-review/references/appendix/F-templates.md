@@ -15,9 +15,14 @@
  "core_journeys": [{"id": "J1", "name": "用户登录、下单、支付、看到订单"}],
  "target_load": "下单每秒 50 次，95% 的请求在 500 毫秒内返回",
  "assumptions": [{"id": "A-01", "if_broken": "所有接口默认要求登录，后台只绑定内部地址"}],
- "tickets": [{"type": "regex", "pattern": "BUG-[0-9]+"}]
+ "tickets": [{"type": "regex", "pattern": "BUG-[0-9]+"}],
+ "test_exempt": [{"module": "shop-entity", "why": "只有数据对象，没有逻辑"}],
+ "user_guide": "https://help.example.com/"
 }
 ```
+
+- `test_exempt`：只放数据定义、不需要测试的模块。没写的，按没有测试判（2-01）。
+- `user_guide`：操作说明不在仓库时，写放在哪里（6-08）。
 
 ## F-02 需求和验收标准
 

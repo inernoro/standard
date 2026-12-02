@@ -48,6 +48,13 @@
    "name": "用户登录、下单、支付、看到订单"
   }
  ],
+ "test_exempt": [
+  {
+   "module": "shop-entity",
+   "why": "只有数据对象，没有逻辑"
+  }
+ ],
+ "user_guide": "https://help.example.com/",
  "target_load": "下单每秒 50 次，95% 的请求在 500 毫秒内返回",
  "assumptions": [
   {
