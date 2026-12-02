@@ -45,6 +45,17 @@ class Docs(unittest.TestCase):
         r = text("README.md"); self.assertTrue(r.startswith(f"# 研发质量审查标准 v{v}\n")); self.assertIn(f"当前版本 v{v}", r); self.assertIn(f"\n| v{v} |", r)
         self.assertEqual(re.search(r"^## v([\d.]+)", text("CHANGELOG.md"), re.M).group(1), v)
 
+    def test_licenses(self):
+        """首页写的许可证要和许可证文件对得上，技能包单独复制时也要带着。"""
+        for d in ("", os.path.join("skills", "delivery-quality-review")):
+            self.assertTrue(text(d, "LICENSE").startswith("Attribution 4.0 International")); self.assertTrue(text(d, "LICENSE-MIT").startswith("MIT License"))
+        self.assertNotIn("[fullname]", text("LICENSE-MIT")); r = text("README.md")
+        self.assertIn("[CC BY 4.0](LICENSE)", r); self.assertIn("[MIT](LICENSE-MIT)", r)
+
+    def test_quoting_examples_use_current_version(self):
+        r, v = text("README.md"), C["version"]
+        for s in (f"按《研发质量审查标准》v{v} 评审", f"--branch v{v} --depth", f"改编自《研发质量审查标准》v{v}，"): self.assertIn(s, r)
+
     def test_counts_in_text(self):
         r = text("README.md"); self.assertIn(f"{len(G['items'])} 个必考项", r); self.assertIn(f"{len(S['items'])} 个场景", r)
         self.assertIn(f"抽 {G['draw']['severe']} 个严重的、{G['draw']['normal']} 个一般的", r)

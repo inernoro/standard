@@ -55,12 +55,12 @@ def between(text, start, end, body):
 def skill_copy(readme):
     # 技能包里的副本：去掉只在仓库首页有意义的部分，链接改成技能包里的位置
     s = readme[:readme.index(RSTART)] + readme[readme.index(REND) + len(REND) + 1:]
-    s = re.sub(r"\]\((tools|standard)/", r"](../\1/", s)
+    s = re.sub(r"\]\((tools/|standard/|LICENSE)", r"](../\1", s)
     return re.sub(r"\]\((CHANGELOG|CONTRIBUTING)\.md\)", r"](https://github.com/inernoro/standard/blob/main/\1.md)", s)
 
 SKILL = os.path.join(ROOT, "skills", "delivery-quality-review")
 # 技能包要能单独复制使用：目录结构与仓库一致（tools/ 与 standard/），教材放在 references/handbook/
-COPIES = [(f"tools/{n}", f"tools/{n}") for n in ("check.py", "qr.py", "score.py", "gate.py")] + [("standard/criteria.json", "standard/criteria.json"), ("standard/scenarios.json", "standard/scenarios.json"), ("tools/snapshot.example.json", "templates/snapshot.json")]
+COPIES = [(f"tools/{n}", f"tools/{n}") for n in ("check.py", "qr.py", "score.py", "gate.py")] + [("standard/criteria.json", "standard/criteria.json"), ("standard/scenarios.json", "standard/scenarios.json"), ("tools/snapshot.example.json", "templates/snapshot.json"), ("LICENSE", "LICENSE"), ("LICENSE-MIT", "LICENSE-MIT")]
 
 def wanted(readme_new):
     out = {os.path.join(SKILL, "references", "standard.md"): skill_copy(readme_new)}
