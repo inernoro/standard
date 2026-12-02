@@ -28,10 +28,10 @@ snapshot.json 字段：
                    regex/link 在 PR 标题和正文里找；commit 在 PR 的提交信息里找。
                    兼容旧字段 ticket_regex（等同一条 regex）。
 """
-import calendar, json, os, re, subprocess, sys, time, traceback
+import calendar, hashlib, json, os, re, subprocess, sys, time, traceback
 from datetime import datetime, timedelta, timezone
 
-VERSION = "0.2.1"
+VERSION = "0.3"
 
 # ———————————————————————— 基础 ————————————————————————
 class Ctx:
@@ -365,71 +365,138 @@ def check_size(c, langs):
     pct = 100 * len(big) / len(src)
     c.put("8-05", "达标" if pct <= 2 else "未达标", f"主代码源文件 {len(src)} 个（{langs}），超过 1000 行 {len(big)} 个，占 {pct:.2f}%", big[:30])
 
-# ———————————————————————— 抽样 5-04 7-07 7-12（Java / Kotlin / C#）————————————————————————
-SIG = re.compile(r"\b(public|protected|private|internal|fun)\b[^=;]*\(")
-RULES = {   # (语言, 文件后缀, 候选标记正则, 是否用标记行本身作为“方法”)
-    "endpoint": [("Java/Kotlin", (".java", ".kt"), r"@(Get|Post|Put|Delete|Patch|Request)Mapping\b", False),
-                 ("C#", (".cs",), r"\[(Http(Get|Post|Put|Delete|Patch))\b", False),
-                 ("C#", (".cs",), r"\.Map(Get|Post|Put|Delete|Patch)\s*\(", True)],
-    "tx":       [("Java/Kotlin", (".java", ".kt"), r"@Transactional\b", False),
-                 ("C#", (".cs",), r"\b(BeginTransaction(Async)?\s*\(|new\s+TransactionScope\s*\(|StartSession(Async)?\s*\(|\[Transaction)", None)],
-}
+# ———————————————————————— 抽样 5-04 7-07 7-12：语言适配器 ————————————————————————
+# 每种语言一个适配器，产出同一种候选：{file, line, name, route}。所有适配器必须通过 tests 里的同一套合同测试
+# （带编号的接口、列表或导出接口、事务各至少抽到一个），保证换语言不换口径。
+# mode：deco = 标记在方法上方（注解、特性、装饰器）；line = 标记行本身就是接口（路由注册）；inner = 标记在方法体内（显式事务）
+JVM_SIG = r"\b(public|protected|private|internal|fun)\b[^=;]*\("
+PY_SIG = r"^\s*(async\s+)?def\s+\w+\s*\("
+GO_SIG = r"^func\s"
+TS_SIG = r"^\s*(export\s+)?(public\s+|private\s+|protected\s+)?(static\s+)?(async\s+)?(function\s+)?(?!(if|for|while|switch|return|catch|await|new|super|this)\b)\w+\s*(<[^>]*>)?\s*\("
+NAME = {"jvm": r"(\w+)\s*(<[^>]*>)?\s*\(", "py": r"def\s+(\w+)", "go": r"func\s*(?:\([^)]*\)\s*)?(\w+)", "ts": r"(?:function\s+)?(\w+)\s*(?:<[^>]*>)?\s*\("}
+ADAPTERS = [
+    # 语言, 后缀, 类别, 模式, 标记, 方法签名, 名称规则
+    ("Java/Kotlin", (".java", ".kt"), "endpoint", "deco", r"@(Get|Post|Put|Delete|Patch|Request)Mapping\b", JVM_SIG, "jvm"),
+    ("Java/Kotlin", (".java", ".kt"), "tx", "deco", r"@Transactional\b", JVM_SIG, "jvm"),
+    ("C#", (".cs",), "endpoint", "deco", r"\[(Http(Get|Post|Put|Delete|Patch))\b", JVM_SIG, "jvm"),
+    ("C#", (".cs",), "endpoint", "line", r"\.Map(Get|Post|Put|Delete|Patch)\s*\(", None, None),
+    ("C#", (".cs",), "tx", "inner", r"\b(BeginTransaction(Async)?\s*\(|new\s+TransactionScope\s*\(|StartSession(Async)?\s*\()|\[Transaction", JVM_SIG, "jvm"),
+    ("Python", (".py",), "endpoint", "deco", r"@\w+(\.\w+)*\.(get|post|put|delete|patch|route|api_route)\s*\(", PY_SIG, "py"),
+    ("Python", (".py",), "tx", "deco", r"@(transaction\.)?atomic\b", PY_SIG, "py"),
+    ("Python", (".py",), "tx", "inner", r"\b(transaction\.atomic\s*\(|session\.begin(_nested)?\s*\(|\.begin\(\)\s*(as|:))", PY_SIG, "py"),
+    ("Go", (".go",), "endpoint", "line", r"\.(GET|POST|PUT|DELETE|PATCH|Get|Post|Put|Delete|Patch|HandleFunc|Handle)\s*\(\s*\"", None, None),
+    ("Go", (".go",), "tx", "inner", r"\.(Begin|BeginTx|Transaction)\s*\(", GO_SIG, "go"),
+    ("TypeScript/JavaScript", (".ts", ".js", ".mjs"), "endpoint", "line", r"\b(app|router|server|api|routes?)\.(get|post|put|delete|patch)\s*\(\s*['\"`]", None, None),
+    ("TypeScript/JavaScript", (".ts",), "endpoint", "deco", r"@(Get|Post|Put|Delete|Patch)\s*\(", TS_SIG, "ts"),
+    ("TypeScript/JavaScript", (".ts", ".js", ".mjs"), "tx", "inner", r"\$transaction\s*\(|\.transaction\s*\(|startTransaction\s*\(", TS_SIG, "ts"),
+]
+SAMPLE_LANGS = {"Java", "Kotlin", "C#", "Python", "Go", "TypeScript", "JavaScript"}
 LISTY = r"list|paged|paginat|pageable|export|query|search|列表|导出|分页|\bpage(No|Num|Index|Size)?\b\s*[:=,)]"
-IDY = r"\{\w*[iI]d\b[^}]*\}|\{id\}|ById|Detail|/\{"
+IDY = r"\{\w*[iI]d\b[^}]*\}|\{id\}|<(int:|str:|uuid:)?\w*id>|(^|[\x27\x22/]):\w*[iI]d\b|ById|Detail|/\{"
+TYPE_DECL = r"\b(class|interface|record|struct)\s+\w+"
+ROUTE = r"""["'`]([^"'`]*)["'`]"""
 
-def spans(body, rule, mark_is_line):
-    """返回 (起始行, 结束行, 名称, 标记行文本) 列表；mark_is_line=None 表示标记在方法体内（C# 显式事务）。"""
-    out = []
-    lines = body.splitlines()
-    marks = [k for k, l in enumerate(lines, 1) if re.search(rule, l)]
-    for a in marks:
-        if mark_is_line:
-            m = re.search(r'Map\w+\s*\(\s*"([^"]*)"', lines[a - 1]); out.append((a, min(len(lines), a + 15), (m.group(1) if m else lines[a - 1].strip()[:60]), lines[a - 1])); continue
-        if mark_is_line is None:   # find the enclosing method: nearest signature above
-            s = next((k for k in range(a, 0, -1) if SIG.search(lines[k - 1]) and "(" in lines[k - 1]), None)
+def spans(body, ad):
+    """一个适配器在一个文件里找到的候选：(起始行, 结束行, 名称, 路由或注解文本)。"""
+    lang, ex, kind, mode, mark, sig, nm = ad
+    lines = body.splitlines(); out = []
+    for a in [k for k, l in enumerate(lines, 1) if re.search(mark, l)]:
+        if mode == "line":
+            r = re.search(ROUTE, lines[a - 1]); route = r.group(1) if r else lines[a - 1].strip()[:60]
+            out.append((a, min(len(lines), a + 15), route, lines[a - 1])); continue
+        if mode == "inner":   # enclosing function: nearest signature above
+            s = next((k for k in range(a, 0, -1) if re.search(sig, lines[k - 1])), None)
             if not s: continue
-            nm = re.search(r"(\w+)\s*(<[^>]*>)?\s*\(", lines[s - 1]); end = next((k for k in range(a + 1, len(lines) + 1) if SIG.search(lines[k - 1])), len(lines))
-            out.append((s, end, nm.group(1) if nm else "?", lines[a - 1])); continue
-        m = next((k for k in range(a, min(a + 10, len(lines)) + 1) if SIG.search(lines[k - 1]) or re.search(r"\b(class|interface|record)\s+\w+", lines[k - 1])), None)
-        if not m or re.search(r"\b(class|interface|record)\s+\w+", lines[m - 1]): continue   # a class-level mapping is not an endpoint
-        nm = re.search(r"(\w+)\s*(<[^>]*>)?\s*\(", lines[m - 1]); end = next((k for k in range(m + 1, len(lines) + 1) if re.search(r"^\s*(@\w+|\[\w+)|" + SIG.pattern, lines[k - 1])), len(lines))
-        attrs = "\n".join(lines[max(0, a - 3):m - 1])   # annotations and route only, not the parameter list
-        out.append((a, end, nm.group(1) if nm else "?", attrs))
+            n = re.search(NAME[nm], lines[s - 1]); end = next((k for k in range(a + 1, len(lines) + 1) if re.search(sig, lines[k - 1])), len(lines))
+            out.append((s, end, n.group(1) if n else "?", lines[a - 1])); continue
+        m = next((k for k in range(a + (1 if lang == "Python" else 0), min(a + 10, len(lines)) + 1) if re.search(sig, lines[k - 1]) or re.search(TYPE_DECL, lines[k - 1])), None)
+        if not m or re.search(TYPE_DECL, lines[m - 1]): continue   # a class-level mapping is not an endpoint
+        n = re.search(NAME[nm], lines[m - 1])
+        end = next((k for k in range(m + 1, len(lines) + 1) if re.search(r"^\s*(@\w+|\[\w+)", lines[k - 1]) or re.search(sig, lines[k - 1])), len(lines))
+        out.append((a, end, n.group(1) if n else "?", "\n".join(lines[a - 1:m - 1] if m > a else lines[a - 1:a])))   # this method's own annotations only
     return out
 
-def recent(c, kind, want=None, n=5):
-    rules = RULES[kind]; exts = tuple(e for r in rules for e in r[1])
-    res, seen = [], set()
-    log = c.git("log", "--first-parent", f"--since={c.START.isoformat()}", "--format=%H %cI", c.SHA, "--", *[f"*{e}" for e in exts]).splitlines()
-    for row in log:
-        cm, when = row.split(" ", 1)
-        par = c.git("rev-parse", "-q", "--verify", cm + "^1", check=False).strip()   # merge commits: diff against the first parent
-        files = c.git("diff", "--name-only", "--diff-filter=AM", par, cm).splitlines() if par else c.git("diff-tree", "--no-commit-id", "-r", "--root", "--name-only", "--diff-filter=AM", cm).splitlines()
-        for f in files:
-            if not f.endswith(exts) or EXC.search(f) or f not in c.FILES: continue
-            body = c.show(f); ranges = []
-            patch = c.git("diff", "-U0", par, cm, "--", f) if par else c.git("show", "-U0", "--format=", cm, "--", f)
-            for h in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", patch, re.M):
-                s0, ln = int(h.group(1)), int(h.group(2) or 1); ranges.append((s0, s0 + max(ln, 1) - 1))
-            for lang, ex, rule, mil in rules:
-                if not f.endswith(ex): continue
-                for (a, e, name, ctx) in spans(body, rule, mil):
-                    if want and not (re.search(want, name, re.I) or re.search(want, ctx, re.I)): continue
-                    key = (f, a)
-                    if key in seen or not any(lo <= e and hi >= a for lo, hi in ranges): continue
-                    seen.add(key); res.append({"file": f, "line": a, "name": name, "lang": lang, "commit": cm[:10], "when": when})
-                    if len(res) >= n: return res
-    return res
+def changed_ranges(c):
+    """评审期初版本到被审版本之间，每个文件改动过的行（新版本行号）。按净变化算，合并提交、多次修改都一样。"""
+    ws = c.git("rev-list", "-1", "--first-parent", f"--before={c.START.isoformat()}", c.SHA, check=False).strip()
+    exts = sorted({e for ad in ADAPTERS for e in ad[1]})
+    diff = c.git("diff", "-U0", "--diff-filter=AM", ws, c.SHA, "--", *[f"*{e}" for e in exts]) if ws else \
+        "".join(f"+++ b/{p}\n@@ -0,0 +1,999999 @@\n" for p in c.FILES if p.endswith(tuple(exts)))
+    R, cur = {}, None
+    for line in diff.splitlines():
+        if line.startswith("+++ "): cur = line[6:] if line.startswith("+++ b/") else None; continue
+        h = re.match(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
+        if h and cur: s0, ln = int(h.group(1)), int(h.group(2) or 1); R.setdefault(cur, []).append((s0, s0 + max(ln, 1) - 1))
+    return R
+
+def candidates(c, kind, want=None):
+    if not hasattr(c, "_ranges"): c._ranges = changed_ranges(c)
+    res = []
+    for f, ranges in c._ranges.items():
+        if EXC.search(f) or f not in c.FILES: continue
+        ads = [ad for ad in ADAPTERS if ad[2] == kind and f.endswith(ad[1])]
+        if not ads: continue
+        body = c.show(f)
+        for ad in ads:
+            for (a, e, name, ctx) in spans(body, ad):
+                if want and not (re.search(want, name, re.I) or re.search(want, ctx, re.I)): continue
+                if any(lo <= e and hi >= a for lo, hi in ranges): res.append({"file": f, "line": a, "name": name, "lang": ad[0]})
+    uniq = {(x["file"], x["line"]): x for x in res}
+    return list(uniq.values())
+
+def seeded(c, items, n=5):
+    """用被审提交号做种子排序后取前 n 个：同一快照谁跑都一样，评审期结束前猜不到会抽到谁。"""
+    return sorted(items, key=lambda x: hashlib.sha256(f"{c.SHA}|{x['file']}|{x['line']}".encode()).hexdigest())[:n]
 
 def check_samples(c, langs):
-    supported = {"Java", "Kotlin", "C#"}
-    backend = [l for l in langs if l in BACKEND_LANGS - {"TypeScript", "JavaScript"}]
-    unsup = [l for l in backend if l not in supported]
-    for i, kind, want, what in (("7-07", "tx", None, "事务方法（评审逐个确认方法内是否有远程调用）"), ("7-12", "endpoint", LISTY, "列表或导出接口（逐个确认有无分页或上限）"), ("5-04", "endpoint", IDY, "带资源编号的接口（逐个确认服务端是否校验数据归属）")):
-        s = recent(c, kind, want)
-        if s: c.put(i, "待人工", f"{c.label}内改动过的{what}，按改动时间倒序前 {len(s)} 个", s, reason="需人工确认")
-        elif unsup and not any(l in supported for l in backend): c.put(i, "待人工", f"后端语言 {unsup} 暂不支持自动抽样", reason="语言暂不支持")
+    backend = [l for l in langs if l in BACKEND_LANGS]
+    unsup = [l for l in backend if l not in SAMPLE_LANGS]
+    for i, kind, want, what in (("7-07", "tx", None, "事务方法（逐个确认方法内是否有远程调用）"), ("7-12", "endpoint", LISTY, "列表或导出接口（逐个确认有无分页或上限）"), ("5-04", "endpoint", IDY, "带资源编号的接口（逐个确认服务端是否校验数据归属）")):
+        pool = candidates(c, kind, want); s = seeded(c, pool)
+        if s: c.put(i, "待人工", f"{c.label}内改动过的{what.split('（')[0]}共 {len(pool)} 个，按被审提交号随机抽 {len(s)} 个（{what.split('（')[1].rstrip('）')}）", s, reason="需人工确认")
+        elif backend and not any(l in SAMPLE_LANGS for l in backend): c.put(i, "待人工", f"后端语言 {unsup} 暂不支持自动抽样", reason="语言暂不支持")
         else: c.put(i, "待人工", f"{c.label}内没有改动过的{what.split('（')[0]}" + (f"；另有暂不支持的语言 {unsup}" if unsup else ""), reason="无样本")
+
+# ———————————————————————— 防突击：持续性与临时整改迹象 ————————————————————————
+PERSIST = ("1-05", "1-06", "3-01", "5-02", "5-09", "5-10", "8-01")   # 配置类条目：评审期开始时就要满足
+# 规范类文件：CI 流程、分支相关配置、CODEOWNERS、PR 模板、AI 总规则与钩子、代码规范与格式化配置、.gitignore（不含依赖清单和技能正文）
+GOVERN = re.compile(r"(^|/)(\.github/workflows/[^/]+|\.github/CODEOWNERS|CODEOWNERS|\.github/pull_request_template[^/]*|\.github/dependabot\.ya?ml|\.gitlab-ci\.ya?ml|Jenkinsfile|AGENTS\.md|CLAUDE\.md|\.claude/settings[^/]*\.json"
+                    r"|\.editorconfig|\.globalconfig|\.gitignore|\.eslintrc[^/]*|eslint\.config\.\w+|\.prettierrc[^/]*|prettier\.config\.\w+|biome\.jsonc?|checkstyle[^/]*\.xml|pmd[^/]*\.xml|stylecop\.json"
+                    r"|Directory\.Build\.props|\.golangci\.ya?ml|ruff\.toml|\.flake8|\.pre-commit-config\.ya?ml|\.husky/[^/]+|\.gitleaks\.toml)$", re.I)
+
+def persistence(c, langs):
+    """把配置类检查在评审期初版本上再跑一遍：期末满足、期初不满足的，判“期内整改”，本期不计分。"""
+    ws = c.git("rev-list", "-1", "--first-parent", f"--before={c.START.isoformat()}", c.SHA, check=False).strip()
+    if not ws: return
+    old = Ctx(dict(c.S)); old.repo, old.SHA, old.DEV, old.devnote, old.label, old.START, old.CUT = c.repo, ws, c.DEV, c.devnote, c.label, c.START, c.CUT
+    old.FILES = c.git("ls-tree", "-r", "--name-only", ws).splitlines(); old.OUT = c.OUT
+    for fn in (check_codeowners, check_pr_template, check_workflows, check_runtime_files, check_locks, lambda o: check_lint(o, langs)):
+        try: fn(old)
+        except Exception: pass
+    for i in PERSIST:
+        if c.R.get(i, {}).get("result") == "达标" and i in old.R and old.R[i]["result"] != "达标":
+            r = c.R[i]; r["result"] = "未达标"; r["reason"] = "期内整改：评审期开始时还不满足，下一期起计分"; r["evidence"] += f"；期初版本 {ws[:10]}：{old.R.get(i, {}).get('evidence', '')[:120]}"
+
+def ruleset_freshness(c):
+    """分支规则在评审期内才创建或修改的，1-01、1-02、1-04 的达标本期不计分。"""
+    if not c.gh: return
+    try: rs = gh_json(f"repos/{c.gh}/rulesets?per_page=100") or []
+    except GHError: return
+    fresh = [r for r in rs if r.get("updated_at") and datetime.fromisoformat(r["updated_at"].replace("Z", "+00:00")) > c.START]
+    if not fresh: return
+    note = f"分支规则在评审期内有修改（{len(fresh)} 条，最近 {max(r['updated_at'] for r in fresh)[:10]}）"
+    for i in ("1-01", "1-02", "1-04"):
+        r = c.R.get(i)
+        if r and r["result"] in ("达标", "待人工"): r["result"] = "未达标"; r["reason"] = "期内整改：" + note + "，下一期起计分"
+        elif r: r["evidence"] += "；" + note
+
+def late_changes(c, days=7):
+    """评审期最后几天集中修改规范类文件的，列为“临时整改迹象”（只提示，不直接扣分）。"""
+    base = c.git("rev-list", "-1", "--first-parent", f"--before={(c.CUT - timedelta(days=days)).isoformat()}", c.SHA, check=False).strip()
+    if not base: return []
+    # 比较“最后 7 天开始时”和期末两个版本的净改动，合并提交带进来的改动也算；按文件去重
+    out = c.git("diff", "--name-status", base, c.SHA, check=False)
+    return [f"{l.split(chr(9))[0][0]} {l.split(chr(9))[-1]}" for l in out.splitlines() if l and GOVERN.search(l.split("\t")[-1])]
 
 # ———————————————————————— 主流程 ————————————————————————
 def main(snap_path, out_dir):
@@ -448,6 +515,11 @@ def main(snap_path, out_dir):
             gh_fail = isinstance(e, GHError)
             for i in ids.split():
                 if i not in c.R: c.put(i, "证据未提供" if gh_fail else "待人工", f"脚本出错：{msg}", reason="GitHub 读取失败" if gh_fail else "脚本出错")
+    for extra in (lambda: persistence(c, list(langs)), lambda: ruleset_freshness(c)):
+        try: extra()
+        except Exception as e: print("提示：防突击检查未完成：", e)
+    try: S["late_changes"] = late_changes(c)
+    except Exception: S["late_changes"] = []
     head = (f"{c.label}（{c.START.isoformat()} ～ {c.CUT.isoformat()}）｜{c.REL} {c.SHA[:12]}" + (f"｜{c.DEV} {c.DSHA[:12]}" if c.DEV else "｜单主干")
             + (f"｜合并 PR {S.get('pr_count')} 个" if "pr_count" in S else "｜合并 PR 未读取") + f"｜检查脚本 v{VERSION}")
     open(os.path.join(out_dir, "snapshot-header.txt"), "w", encoding="utf-8").write(head + "\n")
@@ -458,6 +530,7 @@ def main(snap_path, out_dir):
         r = c.R[k]; cnt[r["result"]] = cnt.get(r["result"], 0) + 1
         print(k, r["result"] + (f"（{r['reason']}）" if r.get("reason") else ""), "|", r["evidence"][:150])
     print("合计", cnt)
+    if S.get("late_changes"): print("临时整改迹象（评审期最后 7 天改了规范类文件）：", len(S["late_changes"]), "处")
     return c
 
 if __name__ == "__main__":

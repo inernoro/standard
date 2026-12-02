@@ -168,7 +168,7 @@ class Tickets(unittest.TestCase):
 class Sampling(unittest.TestCase):
     def test_class_level_mapping_is_not_an_endpoint(self):              # 回归：类上的 @RequestMapping 被当成接口
         body = '@RestController\n@RequestMapping("/api/orders")\npublic class OrderController {\n    public OrderController(Svc s) {}\n    @GetMapping("/{id}")\n    public Order get(@PathVariable long id) { return null; }\n}\n'
-        names = [s[2] for s in check.spans(body, check.RULES["endpoint"][0][2], False)]
+        names = [s[2] for s in check.spans(body, check.ADAPTERS[0])]
         self.assertEqual(names, ["get"])
 
     def test_list_keyword_does_not_match_web_page_names(self):          # 回归：“UpdatePage”被当成列表接口
@@ -176,6 +176,39 @@ class Sampling(unittest.TestCase):
         self.assertIsNone(re.search(check.LISTY, "UpdatePage", re.I))
         self.assertIsNotNone(re.search(check.LISTY, "ListPages", re.I))
         self.assertIsNotNone(re.search(check.LISTY, '[HttpGet("orders/export")]', re.I))
+
+
+class AntiCramming(unittest.TestCase):
+    """考前突击：评审月最后几天才补上的配置，本期不计分，并列为临时整改迹象。"""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(); r = os.path.join(cls.tmp, "app")
+        os.makedirs(r); git(r, "init", "-q", "-b", "main"); git(r, "config", "user.email", "t@example.com"); git(r, "config", "user.name", "t")
+        write(r, {"src/Api/OrdersController.cs": CONTROLLER_V1}); git(r, "add", "-A"); git(r, "commit", "-q", "-m", "init", date="2026-10-05T10:00:00+08:00")
+        write(r, {"src/Api/OrdersController.cs": CONTROLLER_V2}); git(r, "add", "-A"); git(r, "commit", "-q", "-m", "feat", date="2026-11-12T10:00:00+08:00")
+        write(r, {".github/pull_request_template.md": PRD_TEMPLATE, ".editorconfig": "root = true\n"}); git(r, "add", "-A"); git(r, "commit", "-q", "-m", "chore: add rules", date="2026-11-29T10:00:00+08:00")
+        snap = os.path.join(cls.tmp, "snap.json")
+        json.dump({"repo_path": r, "github": "", "release_branch": "main", "mode": "month", "month": "2026-11"}, open(snap, "w"))
+        cls.c = check.main(snap, os.path.join(cls.tmp, "out"))
+
+    @classmethod
+    def tearDownClass(cls): shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_config_added_at_month_end_does_not_count(self):
+        for i in ("1-06", "8-01"):
+            self.assertEqual(self.c.R[i]["result"], "未达标", i); self.assertTrue(self.c.R[i]["reason"].startswith("期内整改"), i)
+
+    def test_late_changes_are_flagged(self):
+        flagged = " ".join(self.c.S["late_changes"])
+        self.assertIn("pull_request_template", flagged); self.assertIn(".editorconfig", flagged)
+
+    def test_sampling_is_seeded_by_the_snapshot(self):
+        items = [{"file": f"f{i}.cs", "line": i} for i in range(40)]
+        a = check.seeded(self.c, items); b = check.seeded(self.c, items)
+        self.assertEqual(a, b)                                           # same snapshot → same sample
+        self.assertNotEqual([x["line"] for x in a], [0, 1, 2, 3, 4])     # not simply the first or latest ones
+        other = type("C", (), {"SHA": "0" * 40})()
+        self.assertNotEqual(a, check.seeded(other, items))               # another snapshot → another sample
 
 
 class TemplateWords(unittest.TestCase):

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""统一算分：python tools/score.py <输出目录>
+读入 check-results.json（脚本结论）和 manual.json（评审填写的人工结论），按标准算出唯一的分数、等级和红线，
+写出 score.json 和 report-draft.md。分数只能由这个脚本算，评审不手算。
+
+规则（与标准第三节一致）：
+- 脚本已判的“达标／未达标／证据未提供／不适用”是最终结论，manual.json 不能改；脚本判错了就修脚本。
+- 其余条目必须在 manual.json 里有结论（达标／未达标／证据未提供）和证据，缺一条就报错，不出分。
+- “不适用”只由脚本按仓库事实认定（没有前端、单主干），评审不能自己标。
+- 分数 = 达标条数 ÷ 适用条数 × 100；红线任一未达标，等级最高“差距明显”；证据未提供超过 10 条，只出分、不定级。"""
+import json, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FINAL = ("达标", "未达标", "证据未提供", "不适用")
+MANUAL_OK = ("达标", "未达标", "证据未提供")
+
+def score(C, CR, M):
+    R, S = CR["results"], CR["snapshot"]; errors = []
+    # 不适用：只看仓库事实
+    langs = S.get("languages", {}); has_fe = any(l in langs for l in ("Vue", "TypeScript", "JavaScript")) or S.get("has_frontend") is True
+    na = set()
+    if not has_fe: na |= set(C["not_applicable"]["no_frontend"])
+    if not S.get("dev_sha"): na |= set(C["not_applicable"]["single_trunk"])
+    man = {x["id"]: x for x in M.get("items", [])}
+    final = {}
+    for it in C["items"]:
+        i = it["id"]; r = R.get(i)
+        if i in na: final[i] = {"result": "不适用", "evidence": "按仓库事实认定（" + ("没有前端" if i in C["not_applicable"]["no_frontend"] else "单主干") + "）", "by": "脚本"}; continue
+        if r and r["result"] in FINAL and r["result"] != "不适用":
+            if i in man and man[i].get("result") and man[i]["result"] != r["result"]: errors.append(f"{i}：脚本已判“{r['result']}”，manual.json 不能改成“{man[i]['result']}”（脚本有误请修脚本）")
+            final[i] = {"result": r["result"], "evidence": r["evidence"], "reason": r.get("reason"), "by": "脚本"}; continue
+        m = man.get(i)
+        if not m or m.get("result") not in MANUAL_OK: errors.append(f"{i}：缺少人工结论（只能填 达标／未达标／证据未提供）"); continue
+        if not str(m.get("evidence", "")).strip(): errors.append(f"{i}：缺少证据"); continue
+        final[i] = {"result": m["result"], "evidence": m["evidence"], "by": "人工"}
+    if errors: return None, errors
+    app = [i for i in final if final[i]["result"] != "不适用"]
+    passed = [i for i in app if final[i]["result"] == "达标"]
+    missing = [i for i in app if final[i]["result"] == "证据未提供"]
+    sc = round(100 * len(passed) / len(app), 1) if app else 0.0
+    grade = next(g["name"] for g in C["grades"] if sc >= g["min"])
+    red_fail = [i for i in C["red_lines"] if final.get(i, {}).get("result") != "达标" and final.get(i, {}).get("result") != "不适用"]
+    order = [g["name"] for g in C["grades"]]
+    if red_fail and order.index(grade) < order.index(C["red_line_grade_cap"]): grade = C["red_line_grade_cap"]
+    if len(missing) > 10: grade = "材料不足，不定级"
+    cats = []
+    for cat in C["categories"]:
+        ids = [it["id"] for it in C["items"] if it["category"] == cat["id"]]
+        cats.append({"id": cat["id"], "name": cat["name"], "total": len(ids), "pass": sum(final[i]["result"] == "达标" for i in ids),
+                     "fail": sum(final[i]["result"] == "未达标" for i in ids), "missing": sum(final[i]["result"] == "证据未提供" for i in ids), "na": sum(final[i]["result"] == "不适用" for i in ids)})
+    cram = [i for i in final if (final[i].get("reason") or "").startswith("期内整改")]
+    return {"score": sc, "grade": grade, "passed": len(passed), "applicable": len(app), "evidence_missing": missing, "red_lines_failed": red_fail,
+            "in_period_fixes": cram, "late_changes": S.get("late_changes", []), "categories": cats, "items": final, "standard_version": C["version"], "snapshot": S}, []
+
+def report(res, C, header):
+    L = ["# 研发质量评审报告（草稿）", "", "> **评审快照**：" + header, f"> 标准 v{res['standard_version']} · 分数由 tools/score.py 计算", "",
+         "## 分数", "", "| 项目 | 结果 |", "|---|---|", f"| 分数 | {res['passed']} ÷ {res['applicable']} × 100 = **{res['score']}** |", f"| 等级 | {res['grade']} |",
+         f"| 红线未达标 | {'、'.join(res['red_lines_failed']) or '无'} |", f"| 证据未提供 | {len(res['evidence_missing'])} 条：{'、'.join(res['evidence_missing']) or '无'}（不是已确认的缺陷） |",
+         f"| 期内整改（本期不计分） | {'、'.join(res['in_period_fixes']) or '无'} |", "", "## 十个方面", "", "| 方面 | 达标 | 未达标 | 证据未提供 | 不适用 |", "|---|---:|---:|---:|---:|"]
+    L += [f"| {c['id']} {c['name']} | {c['pass']}/{c['total']} | {c['fail']} | {c['missing']} | {c['na']} |" for c in res["categories"]]
+    if res["late_changes"]:
+        L += ["", "## 临时整改迹象", "", "评审期最后 7 天修改了下列规范类文件。它们不直接扣分，但下一期会重点复核这些改动是否持续生效：", ""] + [f"- {x}" for x in res["late_changes"][:40]]
+    L += ["", "## 最要紧的问题（评审填写，不超过 5 个）", "", "每个问题写四段：我们看到了什么／证据／这意味着什么／怎么改（谁、做什么、做到什么算完成）。", "", "## 逐条结果", "", "| 编号 | 问题 | 结论 | 依据 | 判定方 |", "|---|---|---|---|---|"]
+    Q = {it["id"]: it["question"] for it in C["items"]}
+    for i, r in res["items"].items():
+        L.append(f"| {i} | {Q[i]} | {r['result']}{'（' + r['reason'] + '）' if r.get('reason') else ''} | {str(r['evidence']).replace('|', '/')[:160]} | {r['by']} |")
+    return "\n".join(L) + "\n"
+
+def main(out):
+    C = json.load(open(os.path.join(ROOT, "standard", "criteria.json"), encoding="utf-8"))
+    CR = json.load(open(os.path.join(out, "check-results.json"), encoding="utf-8"))
+    mp = os.path.join(out, "manual.json"); M = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else {"items": []}
+    res, errors = score(C, CR, M)
+    if errors:
+        print(f"不能出分：{len(errors)} 处问题"); [print(" -", e) for e in errors[:60]]; sys.exit(1)
+    json.dump(res, open(os.path.join(out, "score.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    hp = os.path.join(out, "snapshot-header.txt"); header = open(hp, encoding="utf-8").read().strip() if os.path.exists(hp) else ""
+    open(os.path.join(out, "report-draft.md"), "w", encoding="utf-8").write(report(res, C, header))
+    print(f"分数 {res['score']}（{res['passed']}/{res['applicable']}），等级 {res['grade']}，红线未达标 {len(res['red_lines_failed'])} 条 → {os.path.join(out, 'report-draft.md')}")
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2: print(__doc__); sys.exit(2)
+    main(sys.argv[1])
