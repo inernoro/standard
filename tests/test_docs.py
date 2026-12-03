@@ -34,6 +34,12 @@ class Docs(unittest.TestCase):
             if os.path.basename(p) == "CHANGELOG.md": continue       # 变更记录会提到旧编号
             for ref in re.findall(r"(?<![\w-])([LSACD]-\d\d)(?![\w-])", text(rel(p))): self.assertIn(ref, ids, f"{rel(p)} 引用了不存在的编号")
 
+    def test_quickstart_is_one_sentence(self):
+        # 人只贴一句话，其余步骤在 QUICKSTART.md；技能包里的副本不带首页专用的部分
+        top = text("README.md").split("## 快速开始\n")[1].split("\n## ")[0]; block = re.findall(r"```\n(.*?)\n```", top, re.S)
+        self.assertEqual(len(block), 1); self.assertNotIn("\n", block[0]); self.assertIn("QUICKSTART.md", block[0])
+        copy = text("skills/delivery-quality-review/references/standard.md"); self.assertNotIn("快速开始", copy); self.assertNotIn("repo-only", copy); self.assertIn("## 核心价值观", copy)
+
     def test_links_work(self):
         for p in MD:
             for link in re.findall(r"\]\(([^)\s]+)\)", text(rel(p))):

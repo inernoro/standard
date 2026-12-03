@@ -8,6 +8,18 @@
 
 适用于要交付给客户使用的软件项目，后端、前端、全栈都可以。当前版本 v0.6（草案），2026-12-02。
 
+<!-- repo-only:start -->
+## 快速开始
+
+在你的项目里打开 AI 编码工具（Claude Code、Codex 都行），贴这一句：
+
+```
+读 https://github.com/inernoro/standard 里的 QUICKSTART.md，照着评审当前项目，结果发到当前项目的 GitHub Issues。
+```
+
+剩下的 AI 会做完。做完以后，你会看到分数、最要紧的问题和怎么改。
+<!-- repo-only:end -->
+
 ## 核心价值观
 
 审查必须识别真实质量与真实风险：分析透彻、尺度稳定、依据可靠、底线严格，并在长期实践中持续提高判断能力。
@@ -97,6 +109,7 @@ python tools/issue.py --allow <提交号> --to <报告目录>
 | 位置 | 是什么 |
 |---|---|
 | [`README.md`](README.md) | 标准正文，就是这一页 |
+| [`QUICKSTART.md`](QUICKSTART.md) | 给 AI 读的评审步骤，人不用看 |
 | [`handbook/`](handbook/) | 教材，平时照着做 |
 | [`appendix/`](appendix/) | 附录，清单、卡片和模板 |
 | [`standard/`](standard/) | 100 条、22 个必考项、60 个场景的原始数据，页面上的清单由它生成；`explain.json` 是报告里的后果、改法和完成标准，`sources.json` 是每一条的依据 |

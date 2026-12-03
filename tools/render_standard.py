@@ -90,7 +90,7 @@ def between(text, start, end, body):
 
 def skill_copy(readme):
     # 技能包里的副本：去掉只在仓库首页有意义的部分，链接改成技能包里的位置
-    s = readme[:readme.index(RSTART)] + readme[readme.index(REND) + len(REND) + 1:]
+    s = re.sub(re.escape(RSTART) + r".*?" + re.escape(REND) + r"\n", "", readme, flags=re.S)
     s = s.replace("](VALUES.md)", "](values.md)")
     s = re.sub(r"\]\((tools/|standard/|LICENSE)", r"](../\1", s)
     return re.sub(r"\]\((CHANGELOG|CONTRIBUTING)\.md\)", r"](https://github.com/inernoro/standard/blob/main/\1.md)", s)
