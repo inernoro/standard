@@ -32,7 +32,7 @@ import calendar, hashlib, json, os, re, subprocess, sys, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 
 # ———————————————————————— 基础 ————————————————————————
 class Ctx:
