@@ -111,6 +111,6 @@ python tools/issue.py <输出目录> --project <项目名> --to <报告目录> -
 - `references/standard.md`：评审标准全文（计分规则、防突击规则、裁定表、上线大考）
 - `references/values.md`：审查机制核心价值观全文，评审时的判断原则
 - `references/handbook/`：教材（从哪里开始、100 条逐条做法、上线大考怎么准备）
-- `references/appendix/`：场景库、关键假设、兜底措施、补救卡、监控和预测、模板。写“怎么改”时优先引用这里的编号
+- `references/appendix/`：场景库、关键假设、兜底措施、补救卡、监控和预测、模板、用户体验。写“怎么改”时优先引用这里的编号
 - `templates/report.md`：报告的完整写法示例；`templates/snapshot.json`：快照配置示例
 - `LICENSE`：文字和数据的许可证（CC BY 4.0）；`LICENSE-MIT`：脚本的许可证（MIT）。复制技能包时一起保留

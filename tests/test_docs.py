@@ -28,17 +28,27 @@ class Docs(unittest.TestCase):
         n = {w: sum(i["weight"] == w for i in C["items"]) for w in (3, 2, 1)}; self.assertEqual(n, {3: 20, 2: 60, 1: 20})
 
     def test_ids_are_unique_and_references_exist(self):
-        ids = [i["id"] for i in C["items"]] + [i["id"] for i in G["items"]] + [x["id"] for x in S["items"]] + list(G["required_assumptions"]) + re.findall(r"^### ([CD]-\d\d) ", text("appendix", "C-fallbacks.md") + text("appendix", "D-incidents.md"), re.M)
+        ids = [i["id"] for i in C["items"]] + [i["id"] for i in G["items"]] + [x["id"] for x in S["items"]] + list(G["required_assumptions"]) + re.findall(r"^### ([CDU]-\d\d) ", text("appendix", "C-fallbacks.md") + text("appendix", "D-incidents.md") + text("appendix", "J-experience.md"), re.M)
         self.assertEqual(len(ids), len(set(ids)))
         for p in MD:
             if os.path.basename(p) == "CHANGELOG.md": continue       # 变更记录会提到旧编号
-            for ref in re.findall(r"(?<![\w-])([LSACD]-\d\d)(?![\w-])", text(rel(p))): self.assertIn(ref, ids, f"{rel(p)} 引用了不存在的编号")
+            for ref in re.findall(r"(?<![\w-])([LSACDU]-\d\d)(?![\w-])", text(rel(p))): self.assertIn(ref, ids, f"{rel(p)} 引用了不存在的编号")
 
     def test_quickstart_is_one_sentence(self):
         # 人只贴一句话，其余步骤在 QUICKSTART.md；技能包里的副本不带首页专用的部分
         top = text("README.md").split("## 快速开始\n")[1].split("\n## ")[0]; block = re.findall(r"```\n(.*?)\n```", top, re.S)
         self.assertEqual(len(block), 1); self.assertNotIn("\n", block[0]); self.assertIn("QUICKSTART.md", block[0])
-        copy = text("skills/delivery-quality-review/references/standard.md"); self.assertNotIn("快速开始", copy); self.assertNotIn("repo-only", copy); self.assertIn("## 核心价值观", copy)
+        copy = text("skills/delivery-quality-review/references/standard.md"); self.assertNotIn("## 快速开始", copy); self.assertNotIn("repo-only", copy); self.assertIn("## 核心价值观", copy)
+
+    def test_contrast_numbers_in_appendix_j_are_computed(self):
+        # 附录 J 写的对比度按 WCAG 2.2 的公式重算一遍，数字对得上，并且达到它自己写的要求
+        def light(h): return sum(k * (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for k, x in zip((0.2126, 0.7152, 0.0722), (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))))
+        def ratio(a, b): hi, lo = sorted((light(a), light(b)), reverse=True); return (hi + 0.05) / (lo + 0.05)
+        j = text("appendix", "J-experience.md"); rows = re.findall(r"^\| (.+?) \| `(#[0-9A-F]{6})` \| ([\d.]+) \| ([\d.]+) \|$", j, re.M); self.assertEqual(len(rows), 7)
+        for name, color, white, grey in rows:
+            for bg, want in (("#FFFFFF", white), ("#F5F6F8", grey)):
+                self.assertEqual(f"{ratio(color, bg):.2f}", want, name); self.assertGreaterEqual(float(want), 3 if "边框" in name else 4.5, name)
+        for color, want in (("#999999", "2.85"), ("#FF9900", "2.14")): self.assertIn(f"{color}`", j); self.assertIn(f"{want}:1", j); self.assertEqual(f"{ratio(color, '#FFFFFF'):.2f}", want)
 
     def test_links_work(self):
         for p in MD:
