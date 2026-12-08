@@ -108,7 +108,8 @@ def wanted(readme_new):
     src = render_sources(C, json.load(open(os.path.join(ROOT, "standard", "sources.json"), encoding="utf-8"))); out[os.path.join(ROOT, "appendix", "H-sources.md")] = src; out[os.path.join(SKILL, "references", "appendix", "H-sources.md")] = src
     for d in ("handbook", "appendix"):
         for n in sorted(os.listdir(os.path.join(ROOT, d))):
-            if n.endswith(".md") and n not in ("A-scenarios.md", "H-sources.md"): out[os.path.join(SKILL, "references", d, n)] = open(os.path.join(ROOT, d, n), encoding="utf-8").read()
+            # 技能包里核心价值观全文叫 references/values.md
+            if n.endswith(".md") and n not in ("A-scenarios.md", "H-sources.md"): out[os.path.join(SKILL, "references", d, n)] = open(os.path.join(ROOT, d, n), encoding="utf-8").read().replace("](../VALUES.md)", "](../values.md)")
     return out
 
 def main(check):
