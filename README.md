@@ -113,6 +113,7 @@ python tools/issue.py --allow <提交号> --to <报告目录>
 | [`QUICKSTART.md`](QUICKSTART.md) | 给 AI 读的评审步骤，人不用看 |
 | [`handbook/`](handbook/) | 教材，平时照着做 |
 | [`appendix/`](appendix/) | 附录，清单、卡片和模板 |
+| [`policy/`](policy/) | 公司制度：[《上线验收规定（试行）》](policy/release-acceptance.md)，只写底线和长期不变的要求，具体检查以本标准为准 |
 | [`standard/`](standard/) | 100 条、22 个必考项、60 个场景的原始数据，页面上的清单由它生成；`explain.json` 是报告里的后果、改法和完成标准，`sources.json` 是每一条的依据 |
 | [`tools/`](tools/) | 检查、算分、大考和出具报告的脚本；项目约定的示例是 [`snapshot.example.json`](tools/snapshot.example.json) |
 | [`skills/`](skills/) | 给 AI 编码工具用的技能包 |
