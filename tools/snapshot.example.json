@@ -32,6 +32,8 @@
   "file_upload": false,
   "messages": true
  },
+ "review_repository": "",
+ "coverage_exclusions": {},
  "business_rules": [
   {
    "id": "R1",

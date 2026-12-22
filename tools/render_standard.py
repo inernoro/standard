@@ -97,7 +97,7 @@ def skill_copy(readme):
 
 SKILL = os.path.join(ROOT, "skills", "delivery-quality-review")
 # 技能包要能单独复制使用：目录结构与仓库一致（tools/ 与 standard/），教材放在 references/handbook/
-COPIES = [(f"tools/{n}", f"tools/{n}") for n in ("check.py", "qr.py", "score.py", "gate.py", "issue.py", "paper.py", "bank.py", "review.py")] + [("standard/criteria.json", "standard/criteria.json"), ("standard/scenarios.json", "standard/scenarios.json"), ("standard/explain.json", "standard/explain.json"), ("standard/sources.json", "standard/sources.json"), ("tools/snapshot.example.json", "templates/snapshot.json"), ("VALUES.md", "references/values.md"), ("LICENSE", "LICENSE"), ("LICENSE-MIT", "LICENSE-MIT")]
+COPIES = [(f"tools/{n}", f"tools/{n}") for n in ("check.py", "qr.py", "score.py", "gate.py", "release_review.py", "issue.py", "paper.py", "bank.py", "review.py")] + [("standard/criteria.json", "standard/criteria.json"), ("standard/scenarios.json", "standard/scenarios.json"), ("standard/explain.json", "standard/explain.json"), ("standard/sources.json", "standard/sources.json"), ("tools/snapshot.example.json", "templates/snapshot.json"), ("VALUES.md", "references/values.md"), ("LICENSE", "LICENSE"), ("LICENSE-MIT", "LICENSE-MIT")]
 
 def wanted(readme_new):
     out = {os.path.join(SKILL, "references", "standard.md"): skill_copy(readme_new)}

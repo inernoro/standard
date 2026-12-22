@@ -1,5 +1,10 @@
 # 给 AI 的评审步骤
 
+先按任务选入口。只有月度评审继续执行下文。
+
+- **上线验收**按[交付评审技能](skills/delivery-quality-review/SKILL.md)和[附录 L](appendix/L-daybreak.md)执行。逐仓核对至少三轮独立完成的 Daybreak 审核和[附录 K](appendix/K-release-coverage.md)的 50 项记录。大考填 `launch.json` 中的 L-23，其余发布按规定用 `tools/release_review.py` 单独建表核验。月度分数不能替代上线验收。
+- **线上问题追溯或险情复盘**按[线上问题追溯技能](skills/production-incident-trace/SKILL.md)还原生产版本、审核和决策证据，交付脱敏草稿，不执行下文的发帖步骤。
+
 你的任务：评审**当前项目**上一个自然月的研发质量，把结果发成这个项目的一条 GitHub Issue。中途不要让人填表、选方案或配环境，只有第 6 步列出的三种情况才停下来找人。
 
 ## 1. 准备

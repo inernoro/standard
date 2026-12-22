@@ -38,6 +38,24 @@ class Issue(unittest.TestCase):
         for r, v in (("不通过", "不能上线"), ("没验", "暂不能上线：证据不足")):
             self.exam(lambda L: row(L, "L-15").update(result=r)); _, b = self.make(); self.assertEqual(b["verdict"], v); self.assertFalse(issue.allow(SHA, self.to)[0])
 
+    def test_old_standard_cannot_authorize_new_launch(self):
+        self.exam()
+        p, _ = self.make()
+        book = self.get("issued/issued.json")
+        book[0]["standard_version"] = "0.6.3"
+        self.put("issued/issued.json", book)
+        self.assertTrue(issue.verify(p)[0])
+        self.assertFalse(issue.allow(SHA, self.to)[0])
+
+    def test_change_to_coverage_requires_a_new_report(self):
+        self.exam()
+        self.make()
+        self.exam(lambda L: row(L, "L-23")["coverage"][0].update(evidence="复查记录 2"))
+        self.assertTrue(self.make()[1]["no"].endswith("-02"))
+        self.exam(lambda L: row(L, "L-23")["daybreak"].pop())
+        self.assertEqual(self.make()[1]["verdict"], "暂不能上线：证据不足")
+        self.assertFalse(issue.allow(SHA, self.to)[0])
+
     def test_latest_report_wins(self):
         self.exam(); self.make(); self.exam(lambda L: row(L, "L-15").update(result="不通过")); _, b = self.make(); self.assertTrue(b["no"].endswith("-02")); self.assertFalse(issue.allow(SHA, self.to)[0]); self.assertEqual(len(self.get("issued/issued.json")), 2)
 
