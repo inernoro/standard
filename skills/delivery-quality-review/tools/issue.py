@@ -143,6 +143,9 @@ def allow(commit, to, today=None):
     if not got: return False, f"{commit[:12]} 没有上线大考报告，不能发给客户"
     b = got[-1]; ok, why = verify(os.path.join(to, b["file"]))
     if not ok: return False, f"{b['no']}：{why}"
+    version = read(os.path.join(ROOT, "standard", "criteria.json"))["version"]
+    if str(b.get("standard_version")).split(".")[:2] != version.split(".")[:2]:
+        return False, f"{b['no']} 与 v{version} 的上线口径不同，请按当前标准重考"
     if b["verdict"] not in PASS: return False, f"{b['no']} 的结论是“{b['verdict']}”，不能发给客户"
     if b["until"] and b["until"] < (today or date.today().isoformat()): return False, f"{b['no']} 的例外已在 {b['until']} 到期，要补上后重考"
     return True, f"{b['no']}：{b['verdict']}" + (f"，例外最晚 {b['until']} 补上" if b["until"] else "")

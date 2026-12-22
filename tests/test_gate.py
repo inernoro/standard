@@ -14,7 +14,7 @@ BANK = {"name": "测试题库", "version": "1", "salt": "s" * 32, "used": {}, "s
 SHA = "a" * 40; DAY = date(2026, 12, 2)
 
 def facts(**kw):
-    F = {"commit": SHA, "exam_date": DAY.isoformat(), "month": "2026-11", "features": {}, "not_applicable": {}, "on_release_branch": True,
+    F = {"repository": "org/app", "commit": SHA, "exam_date": DAY.isoformat(), "month": "2026-11", "features": {}, "not_applicable": {}, "on_release_branch": True,
          "parts": {"L-09": [{"id": "R1", "text": "一物一码"}, {"id": "R2", "text": "作废后不能再用"}], "L-10": [{"id": "1", "text": "下单"}], "L-11": gate.draw(SCEN, G, SHA, {}, (), BANK), "L-12": gate.assumptions(G, ASSUME)},
          "script": {"L-19": {"result": None, "evidence": "检查全部成功"}, "L-20": {"result": "通过", "evidence": "没有新提交"}}}
     F.update(kw); return F
@@ -32,6 +32,15 @@ def full(F):
             for p in x["parts"]: p.update(result="通过", evidence="验收记录 1")
         else: x.update(result="通过", evidence="记录 1")
         if "tested_commit" in x: x["tested_commit"] = SHA[:12]
+        if x["id"] == "L-23":
+            x.update(tested_commit=SHA, release_id="REL1", implementer="丙", scope_result="通过", open_blockers=0, scope_evidence="范围表", security_check="安全记录",
+                     business_check="业务记录", security_result="通过", business_result="通过")
+            for n, r in enumerate(x["daybreak"]):
+                r.update(run_id=f"run-{n}", status="completed", scope="在审范围", delta="无新增",
+                         finished_at=f"2026-12-02T0{n}:00:00+08:00", reviewer="审核人", evidence=f"报告-{n}")
+            for p in x["coverage"]:
+                p.update(result="通过", owner="甲", reviewer="乙", objects=["目标"], verified=["目标"], evidence="检查单-" + p["id"])
+                if "production_plan" in p: p["production_plan"] = "首批由乙核对，异常暂停"
         if "date" in x: x["date"] = (DAY - timedelta(days=10)).isoformat()
     return L
 

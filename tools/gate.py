@@ -8,7 +8,7 @@
 流程看整月，状态看这个版本。“没验”不是产品缺陷，但也不能当作通过。"""
 import hashlib, re, subprocess
 from datetime import date, datetime
-import bank as banks, check
+import bank as banks, check, release_review
 
 RESULTS = ("通过", "不通过", "没验")
 DUMPS = re.compile(r"\.(rdb|aof|hprof|heapdump|dump|dmp)$|(^|/)appendonlydir/", re.I)
@@ -56,6 +56,8 @@ def facts(c, commit, launch, today, scen, forced=(), bank=None):
     """脚本能查清的事实。c 是已经跑完平时检查的上下文（评审月、分支、GitHub 地址都在里面）。"""
     S = c.S; F = {"commit": commit, "exam_date": today.isoformat(), "month": S["month"], "month_end": c.CUT.isoformat(), "script": {}, "parts": {}, "not_applicable": {}}
     F["features"] = S.get("features") or {}; F["agreement"] = S.get("agreement_source", "")
+    F["repository"] = c.gh or S.get("review_repository", "")
+    F["coverage_exclusions"] = S.get("coverage_exclusions") or {}
     for it in launch["items"]:
         if it["applies_if"] and F["features"].get(it["applies_if"]) is False:
             F["not_applicable"][it["id"]] = f"项目约定声明：没有“{launch['features'][it['applies_if']]}”"
@@ -132,7 +134,7 @@ def sheet(launch, F):
     todo = []
     for it in launch["items"]:
         i = it["id"]; s = F["script"].get(i)
-        if i in F["not_applicable"] or (s and s["result"]): continue
+        if i != "L-23" and (i in F["not_applicable"] or (s and s["result"])): continue
         row = {"id": i, "question": it["question"], "pass": it["pass"], "where": it["where"], "script": s and s["evidence"]}
         if it["kind"] == "sign": row.update(signer="", date="", commit="")
         else:
@@ -140,10 +142,11 @@ def sheet(launch, F):
             else: row["result"] = ""; row["evidence"] = ""
             row["tested_commit" if it["bind"] == "commit" else "date"] = ""
             if it["waivable"]: row["accepted_by"] = {"who": "", "reason": "", "until": ""}
+        if i == "L-23": row.update(release_review.template(F))
         todo.append(row)
     return {"note": "每项填 result（通过／不通过／没验）和 evidence（命令＋输出、文件＋行号或平台记录编号）。在运行中的版本上验的，tested_commit 填当时验的提交号；演练类填 date（YYYY-MM-DD）。"
                     "L-11 里的一般场景不通过时，填 owner（谁来改）和 due（改完日期）；严重场景不通过就是不能上线。"
-                    "L-13 没有条件压测时，填“没验”，并由负责人在 accepted_by 里写明谁接受、为什么、到哪天为止。L-22 必须由有权决定上线的人本人填写，评审和 AI 不能代签。",
+                    "L-13 没有条件压测时，填“没验”，并由负责人在 accepted_by 里写明谁接受、为什么、到哪天为止。L-23 按附录 L 填多轮审核、覆盖和两类回归。L-22 必须由有权决定上线的人本人填写，评审和 AI 不能代签。",
             "commit": F["commit"], "items": todo}
 
 def day(s):
@@ -155,6 +158,10 @@ def same_commit(x, commit): x = str(x or "").strip().lower(); return len(x) >= 7
 def judge(it, row, F, launch):
     """一项的最终结论。返回 (结论, 依据, 负责人接受, 填写错误)。"""
     i = it["id"]; exam = day(F["exam_date"])
+    if i == "L-23":
+        if not row: return None, "", None, "L-23：清单里缺少这一项，不能删"
+        result, reason = release_review.judge(row, F)
+        return result, reason, None, None
     if i in F["not_applicable"]: return "不适用", F["not_applicable"][i], None, None
     s = F["script"].get(i)
     if s and s["result"]: return s["result"], s["evidence"] + "（脚本）", None, None
@@ -205,6 +212,7 @@ def judge(it, row, F, launch):
 def decide(C, res, F, sheet_):
     """唯一的上线结论。res 是 score.score 的结果。"""
     G = C["launch"]; rows = {x["id"]: x for x in sheet_.get("items", [])}; errors, items = [], {}
+    if len(rows) != len(sheet_.get("items", [])): errors.append("launch.json 里有重复的必考项编号")
     if sheet_.get("commit") != F["commit"]: errors.append("launch.json 对应的提交和这次大考不一致")
     for it in G["items"]:
         r, ev, accepted, err = judge(it, rows.get(it["id"]), F, G)
@@ -225,7 +233,7 @@ def decide(C, res, F, sheet_):
     for it in G["items"]:
         x = items[it["id"]]
         if x["result"] == "不通过": stop.append(f"{it['id']} {it['question']}没通过：{x['evidence']}")
-        elif x["result"] == "没验": (cond if x.get("accepted_by") else wait).append(f"{it['id']} {it['question']}还要做：{it['pass']}")
+        elif x["result"] == "没验": (cond if x.get("accepted_by") else wait).append(f"{it['id']} {it['question']}还要做：{x['evidence'] if it['id'] == 'L-23' else it['pass']}")
     verdict = "不能上线" if stop else "暂不能上线：证据不足" if wait else "有条件上线" if cond else "可以上线"
     return {"verdict": verdict, "commit": F["commit"], "exam_date": F["exam_date"], "month": F["month"], "score": res["score"], "stop": stop, "wait": wait, "conditions": cond,
             "items": items, "features": F["features"], "agreement": F.get("agreement", ""), "standard_version": C["version"]}, []

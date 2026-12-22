@@ -1,5 +1,5 @@
 {
- "version": "0.6.3",
+ "version": "0.7",
  "categories": [
   {
    "id": 1,
@@ -1365,6 +1365,18 @@
     "parts": null,
     "waivable": false,
     "kind": "manual"
+   },
+   {
+    "id": "L-23",
+    "area": "发布",
+    "question": "Daybreak 多轮审核和上线覆盖都有证据吗？",
+    "pass": "每个在审仓库至少三轮独立的 Daybreak 审核已完成，最后一次复核和终审对应被验提交。附录 K 逐项判定，适用项上线前验收全过，生产核验有计划。安全复测与业务回归均通过，阻断项为零",
+    "where": "附录 K、L，多轮报告、范围清单和两类回归记录",
+    "bind": "commit",
+    "applies_if": null,
+    "parts": null,
+    "waivable": false,
+    "kind": "script+manual"
    },
    {
     "id": "L-22",
