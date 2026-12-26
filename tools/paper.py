@@ -71,7 +71,8 @@ def problem(i, evidence, X, C, label):
     """一个必须解决的问题：查到什么、后果、谁来改、怎么改、做到什么算完成。"""
     x = X["items"].get(i) or {}; Q = {a["id"]: a for a in C["items"] + C["launch"]["items"]}.get(i, {})
     rows = [("查到了什么", evidence), ("要求", Q.get("pass")), ("要求的依据", basis(i, X)), ("会有什么后果", x.get("risk")), ("怎么改", x.get("fix")), ("完成标准", x.get("done") or Q.get("pass"))]
-    return f"<div class=issue>{mono(i) if Q else ''} {chip(label) if label else ''} <span class=who>{E(x.get("owner") or X["owners"].get(str(Q.get("category")), "研发负责人"))}负责</span><h3>{E(x.get('fact') or Q.get('question') or i)}</h3><dl>" + "".join(f"<dt>{a}</dt><dd>{E(b)}</dd>" for a, b in rows if b) + "</dl></div>"
+    owner = x.get("owner") or X["owners"].get(str(Q.get("category")), "研发负责人")
+    return f"<div class=issue>{mono(i) if Q else ''} {chip(label) if label else ''} <span class=who>{E(owner)}负责</span><h3>{E(x.get('fact') or Q.get('question') or i)}</h3><dl>" + "".join(f"<dt>{a}</dt><dd>{E(b)}</dd>" for a, b in rows if b) + "</dl></div>"
 
 def split(s):
     """把“流程红线 1-01 ……没做到：依据”拆成编号和依据；没有编号的整句就是问题。"""

@@ -60,6 +60,8 @@ def evaluate_all(month_str, today_str):
     f_skill_md = _read("skills/delivery-quality-review/references/appendix/F-templates.md")
     arch_md = _read("REVIEW-ARCHITECTURE.md")
     arch_skill_md = _read("skills/delivery-quality-review/references/review-architecture.md")
+    playbook_md = _read("templates/map-review-report/PLAYBOOK.md")
+    playbook_skill_md = _read("skills/delivery-quality-review/references/playbook-deep-review.md")
     snap_ex = _read("tools/snapshot.example.json")
     snap_skill = _read("skills/delivery-quality-review/templates/snapshot.json")
     paper_py = _read("tools/paper.py")
@@ -129,6 +131,7 @@ def evaluate_all(month_str, today_str):
     arch_has_guide = all(k in arch_head for k in ("一句话", "谁该读", "读完能做什么"))
     arch_has_mece = all(code in arch_md for code in ("R1", "R2", "R3", "R4", "R5", "R6"))
     arch_synced = bool(arch_md) and bool(arch_skill_md) and sync_ok
+    playbook_ok = bool(playbook_md) and (playbook_md == playbook_skill_md) and all(k in "\n".join(playbook_md.splitlines()[:25]) for k in ("一句话", "谁该读", "读完能做什么"))
 
     families = []
     raw_findings = []
@@ -182,7 +185,7 @@ def evaluate_all(month_str, today_str):
         "g_sync": snap_synced,
         "passed": sum(1 for c in t1_checks if c is True),
         "total_checks": sum(1 for c in t1_checks if c is not None),
-        "note": "项目约定 JSON 字段完整且与技能包单源一致；附录 F 顶部待补三行导读。"
+        "note": "项目约定 JSON 字段完整且与技能包单源一致，" + ("附录 F 已具备顶部三行导读与按阶段速查表。" if f_has_guide else "附录 F 顶部待补三行导读。")
     })
 
     # T-03: 上线发布与应急复盘模板组（F-04 ~ F-08）
@@ -216,21 +219,21 @@ def evaluate_all(month_str, today_str):
             "fix": "在 <code>appendix/F-templates.md</code> 顶部增补三行导读与按阶段分组的速查表，并执行 <code>tools/render_standard.py</code> 同步技能包。"
         })
 
-    # T-04: MAP 统一风格 HTML 审查报告模板（F-09 / F-10）
+    # T-04: MAP 统一风格 HTML 审查报告模板与 R4 执行手册（F-09 / F-10）
     has_guide_trio = all(k in tpl_readme for k in ("一句话", "谁该读", "读完能做什么"))
-    tpl_synced = ("F-09" in f_md and "F-10" in f_md and sync_ok)
-    t3_checks = [has_guide_trio, design_ok, True, tpl_synced]
+    tpl_synced = ("F-09" in f_md and "F-10" in f_md and playbook_ok and sync_ok)
+    t3_checks = [has_guide_trio, design_ok, playbook_ok, tpl_synced]
     families.append({
         "id": "T-04",
-        "short_name": "MAP 统一风格 HTML 模板（F-09 / F-10）",
-        "scope": "<code>render_map_report.py</code>、<code>schema.json</code>、<code>evaluate_templates.py</code>",
+        "short_name": "MAP 统一风格 HTML 模板与 R4 手册（F-09 / F-10）",
+        "scope": "<code>render_map_report.py</code>、<code>PLAYBOOK.md</code>、<code>evaluate_templates.py</code>",
         "g_guide": has_guide_trio,
         "g_style": design_ok,
-        "g_guard": True,
+        "g_guard": playbook_ok,
         "g_sync": tpl_synced,
         "passed": sum(1 for c in t3_checks if c),
         "total_checks": len(t3_checks),
-        "note": "通过 FW-MAP-ADMIN v6、吸顶导航守卫、防裸标签/双重实体泄露、零沙箱死按钮与 MECE 定位条探针。"
+        "note": "通过 FW-MAP-ADMIN v6、吸顶导航守卫、防裸标签/双重实体泄露、零沙箱死按钮、MECE 定位条与 R4 手册单源同步校验。"
     })
     if not design_ok:
         raw_findings.append({
@@ -475,19 +478,19 @@ def evaluate_all(month_str, today_str):
                         "kind": "priorities",
                         "items": [
                             {
-                                "step": "动作 1 · 兼容加固",
-                                "title": "保持全仓脚本兼容 Python 3.9 ~ 3.13",
-                                "body": "消除 <code>tools/paper.py:74</code> 中的 Python 3.12 专属嵌套双引号写法，确保 macOS 与各类 CI 容器免升级即可运行正式 PDF 放行报告脚本。"
+                                "step": "动作 1 · 推广落地",
+                                "title": "用 R4 执行手册覆盖存量重点仓库体检",
+                                "body": "按 <code>PLAYBOOK.md</code> 对接手或重点治理项目执行只读穿透评判，统一输出 MAP v6 报告并将致命/高危缺陷转入整改工单。"
                             },
                             {
-                                "step": "动作 2 · 入口升级",
-                                "title": "为附录 F 补齐三行导读与按 R1～R6 分组速查表",
-                                "body": "串联 F-01 至 F-10 与 <code>REVIEW-ARCHITECTURE.md</code> 的六类审查定位，降低跨团队首次选型成本。"
+                                "step": "动作 2 · 闭环衔接",
+                                "title": "打通 R4 缺陷清单与 R6 上线大考 L-21 联动",
+                                "body": "要求每次 R4 检出的致命与高危项绑定责任人、截止日与会失败的自动检查，在下次上线大考作为 <code>L-21</code> 阻断输入。"
                             },
                             {
-                                "step": "动作 3 · 定时自审",
-                                "title": "月底自动巡检并原地更新公开永久页",
-                                "body": "通过 GitHub Actions 月底定时流水线与本地 Automation 双通道巡检，将最新机械门禁结果与待改清单原地更新至 MAP「审查报告」公开永久链接。"
+                                "step": "动作 3 · 减法自审",
+                                "title": "坚持只保留可机检与改变决策的规则",
+                                "body": "每月月底经 GitHub Actions 与本地 Automation 巡检全仓门禁，每季度复盘各审查方式实效，果断裁剪无人使用或拦不住真问题的条目。"
                             }
                         ]
                     }

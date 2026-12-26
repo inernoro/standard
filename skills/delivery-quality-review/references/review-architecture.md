@@ -88,4 +88,5 @@ R4 填补了过去「R1 只看单次 PR、R2 只看新设计方案、R3 只看�
 - 上线制度（五阶段五审查、架构评审五类、底线清单与归责）：[`policy/release-acceptance.md`](https://github.com/inernoro/standard/blob/main/policy/release-acceptance.md)
 - 核心价值观（立、查、判、改 12 条）：[`VALUES.md`](values.md)
 - 模板清单（含 F-09 统一风格审查 HTML 模板、F-10 模板规范巡检）：[`appendix/F-templates.md`](appendix/F-templates.md)
+- R4 临时深度综合评判（及 R2/R3）标准执行手册：[`templates/map-review-report/PLAYBOOK.md`](https://github.com/inernoro/standard/blob/main/templates/map-review-report/PLAYBOOK.md)
 - MAP 统一风格渲染器与静态守卫：[`templates/map-review-report/README.md`](https://github.com/inernoro/standard/blob/main/templates/map-review-report/README.md)

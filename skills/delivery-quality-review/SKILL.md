@@ -7,6 +7,8 @@ description: 按《研发质量审查标准》评审代码仓库的研发质量�
 
 下文路径都相对于本技能目录。
 
+> **审查类型路由**：本技能主流程对应审查体系中的 **R5（研发方式月度平时考，唯一出 standard 百分制分数）** 与 **R6（上线大考与放行 PDF）**。若用户要求执行 **R2 架构审查**、**R3 专项安全审查** 或 **R4 临时深度综合评判（架构 + 安全 + 代码全景体检，不打 standard 分数）**，请先读 `references/review-architecture.md` 确认口径边界，再按 `references/playbook-deep-review.md` 执行并生成 MAP 统一风格 HTML 报告。
+
 ## 必须遵守
 
 1. **只读**：被审仓库不 checkout、不改文件、不在它的 GitHub 上写任何东西。发 issue、上传报告、发给项目方之前，先给用户看稿；用户原话已写明发到哪里的，照着发。
@@ -102,6 +104,8 @@ python tools/issue.py <输出目录> --project <项目名> --to <报告目录> -
 
 ## 参考资料
 
+- `references/review-architecture.md`：研发审查体系全景架构（R1～R6 MECE 分工、分数边界与统一报告风格）
+- `references/playbook-deep-review.md`：R4 临时深度综合评判及 R2/R3 专项审查标准执行手册
 - `references/standard.md`：标准全文（计分、防突击、裁定表、上线大考）
 - `references/values.md`：核心价值观，拿不准时的判断原则
 - `references/handbook/`：教材，每章逐条写怎么做；写“怎么改”时引用

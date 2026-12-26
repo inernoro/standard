@@ -98,7 +98,8 @@ def browser():
 def to_pdf(text):
     exe = browser()
     if not exe: sys.exit("找不到 Chrome、Edge 或 Chromium，不能生成 PDF。安装其中一个，或用环境变量 QR_BROWSER 写明它的路径")
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+    t = tempfile.mkdtemp()
+    try:
         src, pdf = os.path.join(t, "r.html"), os.path.join(t, "r.pdf")
         with open(src, "w", encoding="utf-8") as f: f.write(text)
         args = [exe, "--headless=new", "--disable-gpu", "--no-first-run", "--disable-extensions", f"--user-data-dir={os.path.join(t, 'p')}", "--no-pdf-header-footer", "--generate-pdf-document-outline", f"--print-to-pdf={pdf}", "file:///" + src.replace(os.sep, "/").lstrip("/")]
@@ -106,6 +107,8 @@ def to_pdf(text):
         except subprocess.TimeoutExpired: sys.exit("生成 PDF 超过 2 分钟，已停止")
         if not os.path.exists(pdf): sys.exit("生成 PDF 失败：" + p.stderr.decode("utf-8", "replace")[-400:])
         with open(pdf, "rb") as f: b = f.read()
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
     if not b.startswith(b"%PDF-") or b"%%EOF" not in b[-64:]: sys.exit("生成的 PDF 不完整")
     return b
 

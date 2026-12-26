@@ -18,8 +18,12 @@ class MapReportTemplateTest(unittest.TestCase):
     def test_review_architecture_mece_exists_and_synced(self):
         arch_path = os.path.join(ROOT, "REVIEW-ARCHITECTURE.md")
         skill_arch = os.path.join(ROOT, "skills", "delivery-quality-review", "references", "review-architecture.md")
+        playbook_path = os.path.join(TPL_DIR, "PLAYBOOK.md")
+        skill_playbook = os.path.join(ROOT, "skills", "delivery-quality-review", "references", "playbook-deep-review.md")
         self.assertTrue(os.path.exists(arch_path))
         self.assertTrue(os.path.exists(skill_arch))
+        self.assertTrue(os.path.exists(playbook_path))
+        self.assertTrue(os.path.exists(skill_playbook))
         with open(arch_path, encoding="utf-8") as f:
             txt = f.read()
         for code in ("R1", "R2", "R3", "R4", "R5", "R6"):
@@ -101,9 +105,7 @@ class MapReportTemplateTest(unittest.TestCase):
                 data = json.load(f)
             self.assertEqual(data.get("review_code"), "META")
             sec3 = data["sections"][2]["blocks"][0]
-            if sec3.get("kind") == "findings":
-                ids = [it["id"] for it in sec3["items"]]
-                self.assertEqual(ids, ["M-{0:02d}".format(i) for i in range(1, len(ids) + 1)])
+            self.assertEqual(sec3.get("kind"), "callout", "仓库全部机械门禁应保持 100% 通过零待修项")
             with open(html_file, encoding="utf-8") as f:
                 content = f.read()
                 self.assertEqual(render_map_report.check_design_html(content), [])

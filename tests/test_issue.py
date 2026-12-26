@@ -1,5 +1,5 @@
 """正式报告：只出 PDF、不能覆盖、改过能发现；没有有效放行报告的提交会被拦住。"""
-import contextlib, io, json, os, stat, sys, tempfile, unittest
+import contextlib, io, json, os, shutil, stat, sys, tempfile, unittest
 from datetime import date, timedelta
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..", "tools")); sys.path.insert(0, HERE)
 import issue  # noqa: E402
@@ -10,13 +10,13 @@ FAKE = lambda text: b"%PDF-1.4\n" + text.encode() + b"\n%%EOF"
 
 class Issue(unittest.TestCase):
     def setUp(self):
-        self.t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.out = self.t.name; self.to = os.path.join(self.out, "issued"); self.put("findings.json", []); self.put("review.json", {"reviewers": [{"name": "甲", "role": "评审", "conflict": "没有"}], "objections": [], "void": {}})
+        self.out = tempfile.mkdtemp(); self.to = os.path.join(self.out, "issued"); self.put("findings.json", []); self.put("review.json", {"reviewers": [{"name": "甲", "role": "评审", "conflict": "没有"}], "objections": [], "void": {}})
         self.put("check-results.json", {"snapshot": {"month": "2026-11", "release_sha": SHA, "dev_sha": "b" * 40, "has_frontend": True, "script_version": C["version"], "languages": {}}, "results": {}})
         self.put("manual.json", {"items": [{"id": i["id"], "result": "达标", "evidence": "记录 1"} for i in C["items"]]})
     def tearDown(self):
         for d, _, fs in os.walk(self.out):
             for f in fs: os.chmod(os.path.join(d, f), stat.S_IWRITE | stat.S_IREAD)
-        self.t.cleanup()
+        shutil.rmtree(self.out, ignore_errors=True)
     def put(self, n, x):
         with open(os.path.join(self.out, n), "w", encoding="utf-8") as f: json.dump(x, f, ensure_ascii=False)
     def get(self, n):

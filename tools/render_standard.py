@@ -111,6 +111,7 @@ def wanted(readme_new):
     out = {
         os.path.join(SKILL, "references", "standard.md"): skill_copy(readme_new),
         os.path.join(SKILL, "references", "review-architecture.md"): review_arch_skill_copy(open(os.path.join(ROOT, "REVIEW-ARCHITECTURE.md"), encoding="utf-8").read()),
+        os.path.join(SKILL, "references", "playbook-deep-review.md"): open(os.path.join(ROOT, "templates", "map-review-report", "PLAYBOOK.md"), encoding="utf-8").read(),
     }
     for src, dst in COPIES: out[os.path.join(SKILL, dst)] = open(os.path.join(ROOT, src), encoding="utf-8").read()
     C, S = (json.load(open(os.path.join(ROOT, "standard", n), encoding="utf-8")) for n in ("criteria.json", "scenarios.json"))

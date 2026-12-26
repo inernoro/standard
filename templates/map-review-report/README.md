@@ -24,6 +24,7 @@
 |---|---|
 | `render_map_report.py` | 零第三方依赖渲染器与 `FW-MAP-ADMIN v6` 机械设计守卫（兼容 Python 3.9 ~ 3.13） |
 | `schema.json` | 报告输入数据的 JSON Schema 契约（含 `review_code` / `review_type` / `score_boundary` 一等定位字段） |
+| `PLAYBOOK.md` | R4 临时深度综合评判及 R2/R3 专项审查标准执行手册（单源同步至技能包） |
 | `evaluate_templates.py` | 每月月底机制自审：对全仓 6 类模板与审查体系文档跑机械门禁核验（不打假分数），生成 HTML 并可选原地更新 MAP 托管页 |
 
 ## 三、遵循的 MAP 系统设计规范硬闸门
