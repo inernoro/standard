@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """按 MAP 系统设计规范（FW-MAP-ADMIN v6）与《文档说人话标准》渲染单文件零依赖 HTML 评审报告。
 
-支持两类标准评审产物：
-1. 架构、安全与代码深度评审报告（11 节穿透式评审 + 根因问题筛选检索 + 双栏批注锚点）
-2. 月底各类模板定期评测报告（多模板四维打分 + 漂移台账 + 下月修订动作）
+核心设计原则（面向 MAP 托管阅读器与独立访问双场景）：
+1. 不与 MAP 外壳抢顶栏与主题开关（遵循 R-15 与 components.md：同一标题/动作只放一处，内容页不重复放主题开关）；
+2. 遵循 FW-MAP-ADMIN v6 语义色与无嵌套四边边框（R-02、R-03、R-11、R-13、R-29、R-30），明暗主题随系统与外壳原生同步；
+3. 零失效按钮：绝不在沙箱 iframe 中放置被拦截的 window.print() 按钮；
+4. 唯一章节导航（左 236px 同面 side-nav + 窄屏折叠目录），零死链、零截断；
+5. 响应式架构拓扑（桌面分域图 + 手机全宽清晰分层卡片）、数值列不折行、进度条防孤字折行；
+6. 问题清单支持自动计数筛选（自动过滤 0 条分类）、致命问题默认展开其余按需展开、证据结构化分段、支持 MAP 原生双栏划词批注。
 
 用法：
   python3 templates/map-review-report/render_map_report.py --input data.json --output report.html
@@ -21,29 +25,44 @@ def esc(val):
     return html.escape(str(val if val is not None else ""), quote=True)
 
 
+ALLOWED_INLINE_TAGS = ("code", "strong", "em")
+
+
 def rich_inline(text):
-    """允许安全的行内标记：<code>...</code>、<strong>...</strong>、<em>...</em>、<br/>，其余全部转义。"""
+    """递归解析安全的行内白名单标记（<code>、<strong>、<em>、<br/>），正确支持 <strong>...<code>...</code>...</strong> 等嵌套写法，杜绝裸标签泄露。"""
     raw = str(text if text is not None else "")
-    tokens = []
-    pattern = re.compile(r"(<code>.*?</code>|<strong>.*?</strong>|<em>.*?</em>|<br\s*/?>)", re.S)
+    token_re = re.compile(r"<(/?)(code|strong|em)>|<br\s*/?>", re.I)
+    out = []
+    stack = []
     pos = 0
-    for m in pattern.finditer(raw):
+    for m in token_re.finditer(raw):
         if m.start() > pos:
-            tokens.append(esc(raw[pos:m.start()]))
-        tag = m.group(0)
-        if tag.startswith("<br"):
-            tokens.append("<br/>")
+            out.append(esc(raw[pos:m.start()]))
+        full = m.group(0)
+        if full.lower().startswith("<br"):
+            out.append("<br/>")
         else:
-            m_tag = re.match(r"^<(code|strong|em)>(.*)</\1>$", tag, re.S)
-            if m_tag:
-                tname, inner = m_tag.group(1), m_tag.group(2)
-                tokens.append("<{0}>{1}</{0}>".format(tname, esc(inner)))
+            closing = bool(m.group(1))
+            tname = m.group(2).lower()
+            if not closing:
+                # <code> 内部不再嵌套其他标签
+                if "code" in stack:
+                    out.append(esc(full))
+                else:
+                    stack.append(tname)
+                    out.append("<{0}>".format(tname))
             else:
-                tokens.append(esc(tag))
+                if stack and stack[-1] == tname:
+                    stack.pop()
+                    out.append("</{0}>".format(tname))
+                else:
+                    out.append(esc(full))
         pos = m.end()
     if pos < len(raw):
-        tokens.append(esc(raw[pos:]))
-    return "".join(tokens)
+        out.append(esc(raw[pos:]))
+    while stack:
+        out.append("</{0}>".format(stack.pop()))
+    return "".join(out)
 
 
 MAP_V6_CSS = """/* 颜色开始：FW-MAP-ADMIN v6 语义变量（源自 prd-admin/src/styles/tokens.css） */
@@ -138,27 +157,30 @@ html[data-theme="dark"] {
 
 *, *::before, *::after {
   box-sizing: border-box;
+  min-width: 0;
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 16px;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  padding: 16px;
+  padding: 16px 20px 48px;
   background: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: var(--fs-body);
-  line-height: 1.65;
+  line-height: 1.68;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 @media (max-width: 767px) {
   body {
-    padding: 10px 8px 32px;
+    padding: 10px 10px 40px;
   }
 }
 
@@ -169,203 +191,41 @@ code, pre, .mono {
 code {
   background: var(--bg-secondary);
   color: var(--text-primary);
-  padding: 2px 6px;
+  padding: 1px 6px;
   border-radius: var(--radius-tag);
   font-size: var(--fs-control);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 pre {
   background: var(--nested-block-bg);
   color: var(--text-primary);
-  padding: 12px 16px;
+  padding: 12px 14px;
   border-radius: var(--radius-control);
   overflow-x: auto;
   font-size: var(--fs-control);
   line-height: 1.55;
-  margin: 8px 0;
+  margin: 8px 0 0;
 }
 
 pre code {
   background: transparent;
   padding: 0;
   border-radius: 0;
+  white-space: pre;
 }
 
-/* R-12: 单行 PageHeader，直接坐在页面上，无外框横条，电脑端控件同为 34px 高 */
+/* 主布局：R-13 左右两栏同一个面，左侧 236px side-nav（无底色、无竖线），与正文留 24px 空白 */
 .app-shell {
   width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
 }
 
-.page-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 34px;
-  margin-bottom: 12px;
-}
-
-.page-title {
-  margin: 0;
-  font-size: var(--fs-title);
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.page-meta-inline {
-  font-size: var(--fs-caption);
-  color: var(--text-muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.surface-choice-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 34px;
-  padding: 3px;
-  border-radius: var(--radius-control);
-  background: var(--bg-secondary);
-  flex-shrink: 0;
-}
-
-.surface-segment {
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--radius-item);
-  font-family: inherit;
-  font-size: var(--fs-control);
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.surface-segment:hover {
-  color: var(--text-primary);
-}
-
-.surface-segment[aria-pressed="true"],
-.surface-segment.is-active {
-  background: var(--panel-solid);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.toolbar-actions {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-/* R-14: 查找框与次要按钮只用一块浅底，聚焦才出边 */
-.toolbar-fill {
-  border: 0;
-  outline: none;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: var(--radius-control);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: var(--fs-control);
-  font-weight: 500;
-}
-
-button.toolbar-fill {
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-button.toolbar-fill:hover {
-  background: var(--bg-tertiary);
-}
-
-.map-btn {
-  border: 0;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: var(--radius-control);
-  font-family: inherit;
-  font-size: var(--fs-control);
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-/* R-05: 一屏最多一个主按钮 */
-.map-btn-primary {
-  background: var(--button-primary-bg);
-  color: var(--button-primary-fg);
-}
-
-.toolbar-fill:focus-visible,
-.surface-segment:focus-visible,
-.map-btn:focus-visible,
-.side-nav-item:focus-visible,
-.finding-trigger:focus-visible,
-.mobile-toc summary:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 2px;
-}
-
-@media (max-width: 1023px) {
-  .page-header {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .page-meta-inline {
-    display: none;
-  }
-  .header-view-switcher {
-    order: 3;
-    width: 100%;
-    overflow-x: auto;
-    justify-content: flex-start;
-  }
-}
-
-/* 汇总指标条：标题行下的一排小字，不额外套卡片（遵循控制台调性原则 1） */
-.metric-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  padding: 4px 0 16px;
-  font-size: var(--fs-control);
-  color: var(--text-secondary);
-}
-
-.metric-item strong {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-left: 4px;
-}
-
-.metric-item[data-tone="danger"] strong { color: var(--semantic-danger-text); }
-.metric-item[data-tone="warning"] strong { color: var(--semantic-warning-text); }
-.metric-item[data-tone="success"] strong { color: var(--semantic-success-text); }
-.metric-item[data-tone="info"] strong { color: var(--semantic-info-text); }
-
-/* R-13: 左右两栏同一个面，左侧 220px side-nav，无自身底色和竖线，间隔 24px */
 .workspace-two-col {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -373,9 +233,12 @@ button.toolbar-fill:hover {
 .side-nav {
   position: sticky;
   top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding-right: 4px;
 }
 
 .side-nav-heading {
@@ -385,19 +248,20 @@ button.toolbar-fill:hover {
   padding: 4px 10px 8px;
 }
 
-/* R-23: 目录一行只有标题加右边一样信息 */
+/* R-23: 目录一行只有标题加右边简短状态，不截断关键标题 */
 .side-nav-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-height: 32px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: var(--radius-item);
   color: var(--text-secondary);
   text-decoration: none;
   font-size: var(--fs-control);
   font-weight: 500;
+  line-height: 1.35;
 }
 
 .side-nav-item:hover {
@@ -421,6 +285,7 @@ button.toolbar-fill:hover {
   font-size: var(--fs-caption);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
@@ -439,8 +304,7 @@ button.toolbar-fill:hover {
   .mobile-toc {
     display: block;
     background: var(--bg-card);
-    border-radius: var(--radius-card);
-    margin-bottom: 4px;
+    border-radius: var(--radius-control);
   }
   .mobile-toc summary {
     min-height: 44px;
@@ -448,6 +312,7 @@ button.toolbar-fill:hover {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     font-size: var(--fs-body);
     font-weight: 600;
     cursor: pointer;
@@ -457,10 +322,10 @@ button.toolbar-fill:hover {
     display: none;
   }
   .mobile-toc-list {
-    padding: 4px 10px 12px;
+    padding: 4px 8px 10px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
   }
   .mobile-toc-list .side-nav-item {
     min-height: 44px;
@@ -471,10 +336,9 @@ button.toolbar-fill:hover {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-width: 0;
 }
 
-/* R-11 & R-30: 白卡落在暖灰底上，不描边、不投影、不嵌套边框 */
+/* R-11 & R-30: 白卡落在暖灰底上，零四边描边、零投影 */
 .surface-card {
   background: var(--bg-card);
   border-radius: var(--radius-card);
@@ -487,21 +351,65 @@ button.toolbar-fill:hover {
   }
 }
 
+/* 文档唯一主头（R-12 / R-15：一页只写一次主标题，不与 MAP 外壳叠两层） */
+.report-lead-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
 .lead-headline {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: var(--fs-hero);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.32;
   color: var(--text-primary);
 }
 
 .lead-meta {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-size: var(--fs-caption);
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* 汇总指标行：紧凑铺开在主标题下方，不额外套盒子 */
+.metric-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 20px;
+  padding: 10px 0 14px;
+  margin-bottom: 14px;
+  border-top: 1px solid var(--border-faint);
+  border-bottom: 1px solid var(--border-faint);
+  font-size: var(--fs-control);
   color: var(--text-muted);
 }
 
-/* 文档说人话标准：导读三行（第一屏十秒入口） */
+.metric-item {
+  white-space: nowrap;
+}
+
+.metric-item strong {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-item[data-tone="danger"] strong { color: var(--semantic-danger-text); }
+.metric-item[data-tone="warning"] strong { color: var(--semantic-warning-text); }
+.metric-item[data-tone="success"] strong { color: var(--semantic-success-text); }
+.metric-item[data-tone="info"] strong { color: var(--semantic-info-text); }
+
+/* 文档说人话标准：首屏导读三行 */
 .guide-trio {
   background: var(--nested-block-bg);
   border-radius: var(--radius-control);
@@ -524,9 +432,10 @@ button.toolbar-fill:hover {
 
 .section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   padding-bottom: 12px;
   margin-bottom: 14px;
   border-bottom: 1px solid var(--border-faint);
@@ -536,7 +445,6 @@ button.toolbar-fill:hover {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  min-width: 0;
 }
 
 .section-index {
@@ -544,6 +452,7 @@ button.toolbar-fill:hover {
   font-size: var(--fs-control);
   font-weight: 600;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .section-head h2 {
@@ -557,7 +466,6 @@ button.toolbar-fill:hover {
 .section-tag {
   font-size: var(--fs-caption);
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
 .section-card h3 {
@@ -567,7 +475,7 @@ button.toolbar-fill:hover {
   color: var(--text-primary);
 }
 
-/* R-18: 正文行宽不超过 760px，表格和画布用满宽度 */
+/* R-18: 正文行宽不超过 760px，表格与架构拓扑用满宽度 */
 .prose-p {
   margin: 0 0 12px;
   max-width: 760px;
@@ -593,7 +501,7 @@ button.toolbar-fill:hover {
   color: var(--text-primary);
 }
 
-/* 正文重点块：nested-block-bg + 12px 圆角 + 单侧语义状态线（无四边描边） */
+/* 重点提示块：nested-block-bg + 单侧状态色条，无四边边框 */
 .nested-callout {
   background: var(--nested-block-bg);
   border-radius: var(--radius-control);
@@ -625,31 +533,43 @@ button.toolbar-fill:hover {
   margin-bottom: 0;
 }
 
-/* 分布条形图 */
+/* 上下双行进度条：彻底杜绝左列过窄导致的单字孤行折行 */
 .bar-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 12px 0;
+  gap: 12px;
+  margin: 14px 0;
+  max-width: 760px;
 }
 
-.bar-row {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 150px;
+.bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bar-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 12px;
-  align-items: center;
   font-size: var(--fs-control);
 }
 
-@media (max-width: 767px) {
-  .bar-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
+.bar-label {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.bar-value {
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .bar-track {
-  height: 8px;
+  height: 7px;
   background: var(--bg-secondary);
   border-radius: var(--radius-tag);
   overflow: hidden;
@@ -667,30 +587,92 @@ button.toolbar-fill:hover {
 .bar-fill[data-tone="info"] { background: var(--semantic-info-text); }
 .bar-fill[data-tone="muted"] { background: var(--text-muted); }
 
-/* 拓扑图容器与语义 SVG 类（R-02 零硬编码颜色） */
-.diagram-surface {
-  background: var(--nested-block-bg);
-  border-radius: var(--radius-control);
-  padding: 16px;
+/* 响应式架构拓扑图（桌面 12 栏双域拓扑，手机自动全宽清晰分层，彻底消灭 3px 蚂蚁字） */
+.topology-wrap {
   margin: 14px 0;
 }
 
-.diagram-surface svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.topology-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 12px;
 }
 
-.svg-zone-danger { fill: var(--nested-block-bg); stroke: var(--semantic-danger-text); stroke-width: 1.5; stroke-dasharray: 6 4; }
-.svg-zone-success { fill: var(--nested-block-bg); stroke: var(--semantic-success-text); stroke-width: 1.5; }
-.svg-zone-warning { fill: var(--nested-block-bg); stroke: var(--semantic-warning-text); stroke-width: 1.5; }
-.svg-node { fill: var(--bg-card); stroke: var(--border-subtle); stroke-width: 1; }
-.svg-node-emph { fill: var(--bg-tertiary); stroke: var(--border-subtle); stroke-width: 1; }
-.svg-title-danger { fill: var(--semantic-danger-text); font-size: 13px; font-weight: 600; }
-.svg-title-success { fill: var(--semantic-success-text); font-size: 13px; font-weight: 600; }
-.svg-title-warning { fill: var(--semantic-warning-text); font-size: 13px; font-weight: 600; }
-.svg-label { fill: var(--text-primary); font-size: 12.5px; font-weight: 600; }
-.svg-sub { fill: var(--text-muted); font-size: 11px; }
+@media (max-width: 899px) {
+  .topology-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.topology-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.topo-zone {
+  background: var(--nested-block-bg);
+  border-radius: var(--radius-control);
+  padding: 14px;
+  border-left: 3px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.topo-zone[data-tone="danger"] { border-left-color: var(--semantic-danger-text); }
+.topo-zone[data-tone="success"] { border-left-color: var(--semantic-success-text); }
+.topo-zone[data-tone="warning"] { border-left-color: var(--semantic-warning-text); }
+.topo-zone[data-tone="info"] { border-left-color: var(--semantic-info-text); }
+
+.topo-zone-title {
+  font-size: var(--fs-control);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.topo-zone[data-tone="danger"] .topo-zone-title { color: var(--semantic-danger-text); }
+.topo-zone[data-tone="success"] .topo-zone-title { color: var(--semantic-success-text); }
+.topo-zone[data-tone="warning"] .topo-zone-title { color: var(--semantic-warning-text); }
+.topo-zone[data-tone="info"] .topo-zone-title { color: var(--semantic-info-text); }
+
+.topo-layer-label {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.topo-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.topo-node {
+  background: var(--bg-card);
+  border-radius: var(--radius-item);
+  padding: 8px 10px;
+}
+
+.topo-node.is-shared {
+  background: var(--bg-tertiary);
+}
+
+.topo-node-name {
+  display: block;
+  font-size: var(--fs-control);
+  font-weight: 600;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.topo-node-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
 
 .diagram-caption {
   margin-top: 8px;
@@ -698,7 +680,7 @@ button.toolbar-fill:hover {
   color: var(--text-muted);
 }
 
-/* 表格：直接铺开，不套外框卡片，窄屏自动转为纵向键值组避免整页或高块横向溢出 */
+/* 数据表：表头与数值列不折行、首列保底宽度、窄屏紧凑键值对卡片 */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -710,8 +692,9 @@ button.toolbar-fill:hover {
 .data-table td {
   text-align: left;
   vertical-align: top;
-  padding: 10px 12px;
+  padding: 10px 10px;
   border-bottom: 1px solid var(--border-faint);
+  line-height: 1.55;
 }
 
 .data-table thead th {
@@ -719,10 +702,23 @@ button.toolbar-fill:hover {
   font-weight: 600;
   color: var(--text-primary);
   background: var(--nested-block-bg);
+  white-space: nowrap;
 }
 
 .data-table tbody tr:last-child td {
   border-bottom: 0;
+}
+
+.data-table td.is-nowrap,
+.data-table th.is-nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table td.is-key-col,
+.data-table th.is-key-col {
+  min-width: 112px;
+  white-space: nowrap;
 }
 
 .data-table td.is-recommended,
@@ -730,7 +726,7 @@ button.toolbar-fill:hover {
   background: var(--nested-block-bg);
 }
 
-@media (max-width: 767px) {
+@media (max-width: 899px) {
   .data-table,
   .data-table tbody,
   .data-table tr,
@@ -746,64 +742,143 @@ button.toolbar-fill:hover {
     clip: rect(0, 0, 0, 0);
   }
   .data-table tr {
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border-subtle);
+    background: var(--nested-block-bg);
+    border-radius: var(--radius-control);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-bottom: 0;
   }
   .data-table tr:last-child {
-    border-bottom: 0;
+    margin-bottom: 0;
   }
   .data-table td {
-    padding: 6px 8px;
+    padding: 4px 0;
     border-bottom: 0;
+    white-space: normal !important;
+  }
+  .data-table td.is-recommended {
+    background: transparent;
   }
   .data-table td::before {
-    content: attr(data-label);
-    display: block;
+    content: attr(data-label) "：";
     font-size: var(--fs-caption);
     font-weight: 600;
     color: var(--text-muted);
-    margin-bottom: 2px;
   }
 }
 
-/* 问题筛选工具栏（R-14 浅底控件 + SegmentPills） */
+/* 控件：R-14 浅底无边框，聚焦出焦点环 */
+.surface-choice-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--bg-secondary);
+}
+
+.surface-segment {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-item);
+  font-family: inherit;
+  font-size: var(--fs-control);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.surface-segment:hover {
+  color: var(--text-primary);
+}
+
+.surface-segment[aria-pressed="true"],
+.surface-segment.is-active {
+  background: var(--panel-solid);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.toolbar-fill {
+  border: 0;
+  outline: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--fs-control);
+  font-weight: 500;
+}
+
+button.toolbar-fill {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button.toolbar-fill:hover {
+  background: var(--bg-tertiary);
+}
+
+.toolbar-fill:focus-visible,
+.surface-segment:focus-visible,
+.side-nav-item:focus-visible,
+.finding-trigger:focus-visible,
+.mobile-toc summary:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* 问题筛选工具栏：单行横滑胶囊 + 手机 44px 统一触区 */
 .findings-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  margin: 14px 0;
+  margin: 12px 0 14px;
 }
 
 .findings-filter-scroll {
   overflow-x: auto;
   max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.findings-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .findings-search {
-  min-width: 220px;
-  flex: 1 1 200px;
+  flex: 1 1 180px;
+  min-width: 160px;
 }
 
 @media (max-width: 767px) {
-  .findings-search,
-  .findings-toolbar button.toolbar-fill {
-    min-height: 44px;
-  }
   .findings-toolbar .surface-choice-group {
-    height: auto;
-    flex-wrap: wrap;
+    min-height: 44px;
+    padding: 4px;
   }
   .findings-toolbar .surface-segment {
     min-height: 36px;
+    padding: 0 12px;
+  }
+  .findings-search,
+  .findings-search-row button.toolbar-fill {
+    height: 44px;
   }
 }
 
-/* 问题条目：无四边描边，采用浅底块 + 左侧严重度状态条 */
+/* 问题列表：无嵌套四边边框；致命默认展开，其余默认收起避免 28,000px 超长滚屏 */
 .findings-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .finding-item {
@@ -825,7 +900,7 @@ button.toolbar-fill:hover {
   color: inherit;
   font-family: inherit;
   text-align: left;
-  padding: 14px 16px;
+  padding: 13px 16px;
   cursor: pointer;
   display: flex;
   align-items: flex-start;
@@ -842,7 +917,6 @@ button.toolbar-fill:hover {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
 }
 
 .badge-row {
@@ -861,6 +935,7 @@ button.toolbar-fill:hover {
   color: var(--text-secondary);
   font-size: var(--fs-caption);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .status-badge[data-tone="danger"] { color: var(--semantic-danger-text); }
@@ -897,7 +972,7 @@ button.toolbar-fill:hover {
 
 .finding-field {
   display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
+  grid-template-columns: 100px minmax(0, 1fr);
   gap: 12px;
   padding-top: 8px;
 }
@@ -913,6 +988,7 @@ button.toolbar-fill:hover {
   font-size: var(--fs-control);
   font-weight: 600;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .finding-field-body p {
@@ -921,10 +997,25 @@ button.toolbar-fill:hover {
   color: var(--text-secondary);
 }
 
-/* 优先行动网格（无嵌套边框） */
+.finding-evidence-list {
+  margin: 0;
+  padding-left: 18px;
+  max-width: 760px;
+  color: var(--text-secondary);
+}
+
+.finding-evidence-list li {
+  margin-bottom: 5px;
+}
+
+.finding-evidence-list li:last-child {
+  margin-bottom: 0;
+}
+
+/* 优先行动网格 */
 .priority-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -946,6 +1037,7 @@ button.toolbar-fill:hover {
 .priority-block h3 {
   margin: 0 0 8px;
   font-size: var(--fs-heading);
+  line-height: 1.4;
 }
 
 .priority-block p {
@@ -956,7 +1048,7 @@ button.toolbar-fill:hover {
 
 .empty-state {
   display: none;
-  padding: 24px 16px;
+  padding: 20px 16px;
   text-align: center;
   background: var(--nested-block-bg);
   border-radius: var(--radius-control);
@@ -964,8 +1056,8 @@ button.toolbar-fill:hover {
 }
 
 .report-footer {
-  margin-top: 8px;
-  padding: 16px 4px;
+  margin-top: 4px;
+  padding: 12px 4px;
   font-size: var(--fs-caption);
   color: var(--text-muted);
   display: flex;
@@ -976,7 +1068,7 @@ button.toolbar-fill:hover {
 
 @media print {
   body { background: var(--panel-solid); padding: 0; }
-  .side-nav, .mobile-toc, .toolbar-actions, .header-view-switcher, .findings-toolbar { display: none !important; }
+  .side-nav, .mobile-toc, .findings-toolbar { display: none !important; }
   .workspace-two-col { grid-template-columns: 1fr; }
   .finding-item.is-collapsed .finding-detail { display: grid !important; }
 }
@@ -985,92 +1077,49 @@ button.toolbar-fill:hover {
 
 MAP_V6_JS = """(function () {
   var root = document.documentElement;
-  var PREF_KEY = 'mapReportTheme:' + (location.pathname || 'default');
-  function readSession(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
-  function writeSession(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
-
+  /* 仅接受 URL 参数显式覆写（如自动化测试 ?theme=light|dark）；默认完全顺应系统与 MAP 外壳主题 */
   var params = new URLSearchParams(location.search || '');
   var forcedTheme = params.get('theme');
   if (forcedTheme === 'light' || forcedTheme === 'dark') {
     root.setAttribute('data-theme', forcedTheme);
-  } else {
-    var saved = readSession(PREF_KEY);
-    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
   }
-
-  function currentTheme() {
-    var attr = root.getAttribute('data-theme');
-    if (attr === 'light' || attr === 'dark') return attr;
-    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-  }
-
-  var btnTheme = document.getElementById('btnTheme');
-  function syncThemeLabel() {
-    if (!btnTheme) return;
-    btnTheme.textContent = currentTheme() === 'dark' ? '浅色主题' : '深色主题';
-  }
-  syncThemeLabel();
-  if (btnTheme) {
-    btnTheme.addEventListener('click', function () {
-      var next = currentTheme() === 'dark' ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      writeSession(PREF_KEY, next);
-      syncThemeLabel();
-    });
-  }
-
-  var btnPrint = document.getElementById('btnPrint');
-  if (btnPrint) {
-    btnPrint.addEventListener('click', function () {
-      window.print();
-    });
-  }
-
-  /* 顶栏分段视图切换 */
-  var viewButtons = Array.prototype.slice.call(document.querySelectorAll('[data-view-filter]'));
-  var sections = Array.prototype.slice.call(document.querySelectorAll('.report-section'));
-  viewButtons.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var target = btn.getAttribute('data-view-filter') || 'all';
-      viewButtons.forEach(function (b) {
-        var on = b === btn;
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-      sections.forEach(function (sec) {
-        var group = sec.getAttribute('data-view-group') || 'all';
-        sec.style.display = (target === 'all' || group === target) ? '' : 'none';
-      });
-    });
-  });
 
   /* 问题卡片折叠与展开 */
   var cards = Array.prototype.slice.call(document.querySelectorAll('.finding-item'));
-  cards.forEach(function (card) {
+  var btnExpandAll = document.getElementById('btnExpandAll');
+
+  function syncCardState(card, collapsed) {
+    card.classList.toggle('is-collapsed', collapsed);
     var trigger = card.querySelector('.finding-trigger');
     var stateText = card.querySelector('.finding-state-text');
+    if (trigger) trigger.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    if (stateText) stateText.textContent = collapsed ? '展开明细' : '收起明细';
+  }
+
+  function syncExpandAllLabel() {
+    if (!btnExpandAll || !cards.length) return;
+    var visibleCards = cards.filter(function (c) { return c.style.display !== 'none'; });
+    var anyCollapsed = visibleCards.some(function (c) { return c.classList.contains('is-collapsed'); });
+    btnExpandAll.textContent = anyCollapsed ? '全部展开' : '全部收起';
+  }
+
+  cards.forEach(function (card) {
+    var trigger = card.querySelector('.finding-trigger');
     if (trigger) {
       trigger.addEventListener('click', function () {
-        var collapsed = card.classList.toggle('is-collapsed');
-        trigger.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-        if (stateText) stateText.textContent = collapsed ? '展开明细' : '收起明细';
+        syncCardState(card, !card.classList.contains('is-collapsed'));
+        syncExpandAllLabel();
       });
     }
   });
 
-  var btnExpandAll = document.getElementById('btnExpandAll');
-  var allCollapsed = false;
   if (btnExpandAll) {
+    syncExpandAllLabel();
     btnExpandAll.addEventListener('click', function () {
-      allCollapsed = !allCollapsed;
-      cards.forEach(function (card) {
-        card.classList.toggle('is-collapsed', allCollapsed);
-        var trigger = card.querySelector('.finding-trigger');
-        var stateText = card.querySelector('.finding-state-text');
-        if (trigger) trigger.setAttribute('aria-expanded', allCollapsed ? 'false' : 'true');
-        if (stateText) stateText.textContent = allCollapsed ? '展开明细' : '收起明细';
-      });
-      btnExpandAll.textContent = allCollapsed ? '全部展开' : '全部收起';
+      var visibleCards = cards.filter(function (c) { return c.style.display !== 'none'; });
+      var shouldExpand = visibleCards.some(function (c) { return c.classList.contains('is-collapsed'); });
+      visibleCards.forEach(function (card) { syncCardState(card, !shouldExpand); });
+      syncExpandAllLabel();
     });
   }
 
@@ -1094,6 +1143,7 @@ MAP_V6_JS = """(function () {
     if (emptyState) {
       emptyState.style.display = (cards.length > 0 && shownCount === 0) ? 'block' : 'none';
     }
+    syncExpandAllLabel();
   }
 
   filterBtns.forEach(function (btn) {
@@ -1112,13 +1162,19 @@ MAP_V6_JS = """(function () {
     searchInput.addEventListener('input', applyFindingFilter);
   }
 
-  /* 目录高亮与移动端选章自动收起 */
+  /* 目录高亮与移动端选章自动收起（唯一导航，永无死链） */
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.report-section'));
   var navLinks = Array.prototype.slice.call(document.querySelectorAll('.side-nav-item'));
   var mobileToc = document.querySelector('.mobile-toc');
   var mobileCurrent = document.getElementById('mobileTocCurrent');
+
   navLinks.forEach(function (link) {
     link.addEventListener('click', function () {
       if (mobileToc && mobileToc.hasAttribute('open')) mobileToc.removeAttribute('open');
+      var href = link.getAttribute('href');
+      navLinks.forEach(function (a) { a.classList.toggle('is-active', a.getAttribute('href') === href); });
+      var t = link.querySelector('.side-nav-title');
+      if (t && mobileCurrent) mobileCurrent.textContent = t.textContent;
     });
   });
 
@@ -1136,7 +1192,7 @@ MAP_V6_JS = """(function () {
           }
         });
       });
-    }, { rootMargin: '-15% 0px -70% 0px', threshold: 0.01 });
+    }, { rootMargin: '-12% 0px -72% 0px', threshold: 0.01 });
     sections.forEach(function (s) { observer.observe(s); });
   }
 })();
@@ -1149,6 +1205,10 @@ SEVERITY_META = {
     "medium": ("中危", "info"),
     "low": ("低危", "success"),
 }
+
+
+def _strip_existing_count(label):
+    return re.sub(r"\s*\(\d+\)\s*$", "", str(label or "")).strip()
 
 
 def render_block(block, sec_id, idx):
@@ -1183,36 +1243,75 @@ def render_block(block, sec_id, idx):
             pct = max(0.0, min(100.0, float(r.get("percent", 0))))
             tone = r.get("tone", "primary")
             rows.append(
-                '<div class="bar-row">'
-                '<span>{0}</span>'
-                '<div class="bar-track"><div class="bar-fill" data-tone="{1}" style="width:{2:.1f}%"></div></div>'
-                '<span class="mono">{3}</span>'
-                '</div>'.format(rich_inline(r.get("label", "")), esc(tone), pct, esc(r.get("value", "")))
+                '<div class="bar-item">'
+                '<div class="bar-meta"><span class="bar-label">{0}</span><span class="bar-value mono">{1}</span></div>'
+                '<div class="bar-track"><div class="bar-fill" data-tone="{2}" style="width:{3:.1f}%"></div></div>'
+                '</div>'.format(rich_inline(r.get("label", "")), esc(r.get("value", "")), esc(tone), pct)
             )
         return '<div class="bar-group" id="{0}">{1}</div>'.format(esc(block.get("id") or pid), "".join(rows))
-    if kind == "svg_diagram":
+    if kind == "topology":
+        cols = block.get("columns", [])
+        cols_html = []
+        for col in cols:
+            zones_html = []
+            for zone in col.get("zones", []):
+                layers_html = []
+                for layer in zone.get("layers", []):
+                    nodes_html = "".join(
+                        '<div class="topo-node{0}"><span class="topo-node-name">{1}</span><span class="topo-node-desc">{2}</span></div>'.format(
+                            " is-shared" if n.get("shared") else "",
+                            esc(n.get("name", "")),
+                            esc(n.get("desc", "")),
+                        )
+                        for n in layer.get("nodes", [])
+                    )
+                    lbl = '<div class="topo-layer-label">{0}</div>'.format(esc(layer["label"])) if layer.get("label") else ""
+                    layers_html.append(lbl + '<div class="topo-nodes">{0}</div>'.format(nodes_html))
+                zones_html.append(
+                    '<div class="topo-zone" data-tone="{0}">'
+                    '<div class="topo-zone-title">{1}</div>'
+                    '{2}'
+                    '</div>'.format(esc(zone.get("tone", "info")), esc(zone.get("title", "")), "".join(layers_html))
+                )
+            cols_html.append('<div class="topology-col">{0}</div>'.format("".join(zones_html)))
         cap = block.get("caption", "")
         cap_html = '<div class="diagram-caption">{0}</div>'.format(esc(cap)) if cap else ""
-        return '<div class="diagram-surface" id="{0}" role="img" aria-label="{1}">{2}{3}</div>'.format(
-            esc(block.get("id") or pid), esc(block.get("aria_label") or cap or "架构拓扑图"), block.get("svg", ""), cap_html
+        return '<div class="topology-wrap" id="{0}" aria-label="{1}"><div class="topology-grid">{2}</div>{3}</div>'.format(
+            esc(block.get("id") or pid), esc(block.get("aria_label") or cap or "系统拓扑"), "".join(cols_html), cap_html
         )
     if kind == "table":
         cols = block.get("columns", [])
         rec_col = block.get("recommended_col")
-        thead = "".join(
-            '<th{0}>{1}</th>'.format(' class="is-recommended"' if c_i == rec_col else "", esc(c))
-            for c_i, c in enumerate(cols)
-        )
+        nowrap_cols = set(block.get("nowrap_cols", []))
+        key_cols = set(block.get("key_cols", []))
+        thead_cells = []
+        for c_i, c in enumerate(cols):
+            cls_list = []
+            if c_i == rec_col:
+                cls_list.append("is-recommended")
+            if c_i in nowrap_cols:
+                cls_list.append("is-nowrap")
+            if c_i in key_cols:
+                cls_list.append("is-key-col")
+            cls_attr = ' class="{0}"'.format(" ".join(cls_list)) if cls_list else ""
+            thead_cells.append("<th{0}>{1}</th>".format(cls_attr, esc(c)))
         tbody_rows = []
         for row in block.get("rows", []):
             tds = []
             for c_i, cell in enumerate(row):
                 label = cols[c_i] if c_i < len(cols) else ""
-                cls = ' class="is-recommended"' if c_i == rec_col else ""
-                tds.append('<td data-label="{0}"{1}>{2}</td>'.format(esc(label), cls, rich_inline(cell)))
+                cls_list = []
+                if c_i == rec_col:
+                    cls_list.append("is-recommended")
+                if c_i in nowrap_cols:
+                    cls_list.append("is-nowrap")
+                if c_i in key_cols:
+                    cls_list.append("is-key-col")
+                cls_attr = ' class="{0}"'.format(" ".join(cls_list)) if cls_list else ""
+                tds.append('<td data-label="{0}"{1}>{2}</td>'.format(esc(label), cls_attr, rich_inline(cell)))
             tbody_rows.append("<tr>{0}</tr>".format("".join(tds)))
         return '<table class="data-table" id="{0}"><thead><tr>{1}</tr></thead><tbody>{2}</tbody></table>'.format(
-            esc(block.get("id") or pid), thead, "".join(tbody_rows)
+            esc(block.get("id") or pid), "".join(thead_cells), "".join(tbody_rows)
         )
     if kind == "priorities":
         cards = []
@@ -1232,77 +1331,117 @@ def render_block(block, sec_id, idx):
             )
         return '<div class="priority-grid">{0}</div>'.format("".join(cards))
     if kind == "findings":
-        filters = block.get("filters", [{"id": "all", "label": "全部"}])
-        pills = "".join(
-            '<button type="button" class="surface-segment{0}" data-finding-filter="{1}" aria-pressed="{2}">{3}</button>'.format(
-                " is-active" if f_i == 0 else "",
-                esc(f["id"]),
-                "true" if f_i == 0 else "false",
-                esc(f["label"]),
+        items = block.get("items", [])
+        raw_filters = block.get("filters") or [{"id": "all", "label": "全部"}]
+        # 自动计算每个筛选分类的真实条数，并过滤掉 0 条空分类，杜绝死筛选按钮
+        computed_filters = []
+        for f in raw_filters:
+            fid_tag = f["id"]
+            base_label = _strip_existing_count(f.get("label", fid_tag))
+            if fid_tag == "all":
+                cnt = len(items)
+            else:
+                cnt = sum(1 for it in items if fid_tag == it.get("severity") or fid_tag in (it.get("tags") or []))
+            if fid_tag == "all" or cnt > 0:
+                computed_filters.append({"id": fid_tag, "label": "{0} ({1})".format(base_label, cnt), "count": cnt})
+
+        # 仅当至少存在一个能真正收窄结果的分类时才显示筛选胶囊（避免 全部(2) 与 中危(2) 重复无意义切换）
+        show_pills = any(f["id"] != "all" and f["count"] < len(items) for f in computed_filters)
+        pills_html = ""
+        if show_pills:
+            pills = "".join(
+                '<button type="button" class="surface-segment{0}" data-finding-filter="{1}" aria-pressed="{2}">{3}</button>'.format(
+                    " is-active" if f_i == 0 else "",
+                    esc(f["id"]),
+                    "true" if f_i == 0 else "false",
+                    esc(f["label"]),
+                )
+                for f_i, f in enumerate(computed_filters)
             )
-            for f_i, f in enumerate(filters)
-        )
-        toolbar = (
-            '<div class="findings-toolbar">'
-            '<div class="findings-filter-scroll"><div class="surface-choice-group" role="group" aria-label="按问题类别筛选">{0}</div></div>'
-            '<input type="search" id="findingsSearch" class="toolbar-fill findings-search" placeholder="{1}" aria-label="搜索问题关键字" />'
-            '<button type="button" id="btnExpandAll" class="toolbar-fill">全部收起</button>'
+            pills_html = '<div class="findings-filter-scroll"><div class="surface-choice-group" role="group" aria-label="按问题类别筛选">{0}</div></div>'.format(pills)
+
+        search_row = (
+            '<div class="findings-search-row">'
+            '<input type="search" id="findingsSearch" class="toolbar-fill findings-search" placeholder="{0}" aria-label="搜索问题关键字" />'
+            '<button type="button" id="btnExpandAll" class="toolbar-fill">全部展开</button>'
             '</div>'
-        ).format(pills, esc(block.get("search_placeholder", "搜索编号、类名、配置或风险词...")))
+        ).format(esc(block.get("search_placeholder", "搜索编号、类名或关键词")))
+        toolbar = '<div class="findings-toolbar">{0}{1}</div>'.format(pills_html, search_row) if items else ""
+
+        # 默认展开策略：<= 4 项时全部展开；> 4 项时仅默认展开致命（critical）项，其余折叠保持页面易扫读
+        expand_all_default = (len(items) <= 4)
 
         items_html = []
-        for item in block.get("items", []):
+        for item in items:
             fid = item["id"]
             sev = item.get("severity", "medium")
             sev_label, sev_tone = SEVERITY_META.get(sev, ("提示", "info"))
             tags = " ".join([sev] + list(item.get("tags", [])))
+            is_expanded = expand_all_default or (sev == "critical")
             code_html = ""
             if item.get("code_snippet"):
                 code_html = "<pre><code>{0}</code></pre>".format(esc(item["code_snippet"]))
-            fields = [
-                ("evidence", "代码/配置证据", item.get("evidence", ""), code_html),
-                ("scenario", "触发场景", item.get("scenario", ""), ""),
-                ("impact", "可能后果", item.get("impact", ""), ""),
-                ("fix", "建议处理方向", item.get("fix", ""), ""),
+
+            ev_items = item.get("evidence_items")
+            if ev_items:
+                ev_html = '<ul class="finding-evidence-list" id="finding-{0}-evidence">{1}</ul>{2}'.format(
+                    esc(fid),
+                    "".join("<li>{0}</li>".format(rich_inline(e)) for e in ev_items),
+                    code_html,
+                )
+            else:
+                ev_html = '<p id="finding-{0}-evidence">{1}</p>{2}'.format(
+                    esc(fid), rich_inline(item.get("evidence", "")), code_html
+                )
+
+            field_rows = [
+                '<div class="finding-field">'
+                '<div class="finding-field-label">代码/配置证据</div>'
+                '<div class="finding-field-body">{0}</div>'
+                '</div>'.format(ev_html)
             ]
-            field_rows = []
-            for fkey, flabel, fval, extra in fields:
-                if not fval and not extra:
+            for fkey, flabel in (("scenario", "触发场景"), ("impact", "可能后果"), ("fix", "建议处理方向")):
+                fval = item.get(fkey, "")
+                if not fval:
                     continue
                 field_rows.append(
                     '<div class="finding-field">'
                     '<div class="finding-field-label">{0}</div>'
-                    '<div class="finding-field-body"><p id="finding-{1}-{2}">{3}</p>{4}</div>'
-                    '</div>'.format(esc(flabel), esc(fid), esc(fkey), rich_inline(fval), extra)
+                    '<div class="finding-field-body"><p id="finding-{1}-{2}">{3}</p></div>'
+                    '</div>'.format(esc(flabel), esc(fid), esc(fkey), rich_inline(fval))
                 )
+
             items_html.append(
-                '<article class="finding-item" id="finding-{0}" data-severity="{1}" data-tags="{2}">'
-                '<button type="button" class="list-row finding-trigger" aria-expanded="true">'
+                '<article class="finding-item{0}" id="finding-{1}" data-severity="{2}" data-tags="{3}">'
+                '<button type="button" class="list-row finding-trigger" aria-expanded="{4}">'
                 '<span class="finding-head-main">'
                 '<span class="badge-row">'
-                '<span class="status-badge mono">{0}</span>'
-                '<span class="status-badge" data-tone="{3}">严重程度：{4}</span>'
-                '<span class="status-badge">置信度：{5}</span>'
-                '<span class="status-badge">{6}</span>'
+                '<span class="status-badge mono">{1}</span>'
+                '<span class="status-badge" data-tone="{5}">严重程度：{6}</span>'
+                '<span class="status-badge">置信度：{7}</span>'
+                '<span class="status-badge">{8}</span>'
                 '</span>'
-                '<span class="finding-heading">{7}</span>'
+                '<span class="finding-heading">{9}</span>'
                 '</span>'
-                '<span class="finding-state-text">收起明细</span>'
+                '<span class="finding-state-text">{10}</span>'
                 '</button>'
-                '<div class="finding-detail">{8}</div>'
+                '<div class="finding-detail">{11}</div>'
                 '</article>'.format(
+                    "" if is_expanded else " is-collapsed",
                     esc(fid),
                     esc(sev),
                     esc(tags),
+                    "true" if is_expanded else "false",
                     esc(sev_tone),
                     esc(sev_label),
                     esc(item.get("confidence", "高")),
                     esc(item.get("nature", "根因缺陷")),
                     rich_inline(item.get("title", "")),
+                    "收起明细" if is_expanded else "展开明细",
                     "".join(field_rows),
                 )
             )
-        empty = '<div id="findingsEmpty" class="empty-state">当前筛选条件下无匹配问题，请清空搜索词或切换分类查看全部条目。</div>'
+        empty = '<div id="findingsEmpty" class="empty-state">当前搜索或筛选条件下无匹配问题，请清空关键词查看全部条目。</div>'
         return toolbar + '<div class="findings-list">{0}</div>'.format("".join(items_html)) + empty
     raise ValueError("未知的模板内容块类型: {0}".format(kind))
 
@@ -1312,22 +1451,6 @@ def render_report(data):
     for k in ("one_liner", "audience", "takeaway"):
         if not str(guide.get(k, "")).strip():
             raise ValueError("违反 MAP《文档说人话标准》：缺少导读三行字段 guide.{0}".format(k))
-
-    view_tabs = data.get("view_tabs") or [
-        {"id": "all", "label": "全部章节"},
-        {"id": "context", "label": "目标与现状"},
-        {"id": "route", "label": "方案与路线"},
-        {"id": "findings", "label": "问题与行动"},
-    ]
-    header_pills = "".join(
-        '<button type="button" class="surface-segment{0}" data-view-filter="{1}" aria-pressed="{2}">{3}</button>'.format(
-            " is-active" if i == 0 else "",
-            esc(tab["id"]),
-            "true" if i == 0 else "false",
-            esc(tab["label"]),
-        )
-        for i, tab in enumerate(view_tabs)
-    )
 
     metrics_html = "".join(
         '<span class="metric-item" data-tone="{0}">{1}<strong>{2}</strong></span>'.format(
@@ -1358,15 +1481,14 @@ def render_report(data):
         blocks_html = "".join(render_block(b, sid, b_i) for b_i, b in enumerate(sec.get("blocks", []), 1))
         tag_html = '<span class="section-tag">{0}</span>'.format(esc(sec["tag"])) if sec.get("tag") else ""
         section_cards.append(
-            '<section class="surface-card section-card report-section" id="{0}" data-view-group="{1}">'
+            '<section class="surface-card section-card report-section" id="{0}">'
             '<div class="section-head">'
-            '<div class="section-head-left"><span class="section-index">{2}</span><h2>{3}</h2></div>'
-            '{4}'
+            '<div class="section-head-left"><span class="section-index">{1}</span><h2>{2}</h2></div>'
+            '{3}'
             '</div>'
-            '{5}'
+            '{4}'
             '</section>'.format(
                 esc(sid),
-                esc(sec.get("view_group", "all")),
                 num,
                 esc(sec.get("title", "")),
                 tag_html,
@@ -1392,22 +1514,6 @@ def render_report(data):
 </head>
 <body>
   <div class="app-shell" data-app-sidebar-account="map-report-template">
-    <header class="page-header" data-page-header>
-      <span class="page-title" title="{full_title}">{short_title}</span>
-      <span class="page-meta-inline mono">{report_id} · {baseline}</span>
-      <div class="surface-choice-group header-view-switcher" role="group" aria-label="报告章节视图">
-        {header_pills}
-      </div>
-      <div class="toolbar-actions">
-        <button type="button" class="toolbar-fill" id="btnTheme">深色主题</button>
-        <button type="button" class="map-btn map-btn-primary" id="btnPrint">{primary_action}</button>
-      </div>
-    </header>
-
-    <div class="metric-strip" aria-label="核心评审指标">
-      {metrics_html}
-    </div>
-
     <div class="workspace-two-col">
       <aside aria-label="章节导航">
         <nav class="side-nav">
@@ -1428,8 +1534,19 @@ def render_report(data):
         </details>
 
         <section class="surface-card" id="report-lead">
-          <h1 class="lead-headline">{full_title}</h1>
-          <p class="lead-meta" id="lead-meta-line">版本：{version} ｜ 日期：{date} ｜ 状态：{status} ｜ 基线：<span class="mono">{baseline}</span></p>
+          <header class="report-lead-header" data-page-header>
+            <h1 class="lead-headline">{full_title}</h1>
+          </header>
+          <div class="lead-meta" id="lead-meta-line">
+            <span>编号：<span class="mono">{report_id}</span></span>
+            <span>版本：{version}</span>
+            <span>日期：{date}</span>
+            <span>状态：{status}</span>
+            <span>基线：<span class="mono">{baseline}</span></span>
+          </div>
+          <div class="metric-strip" aria-label="核心评审指标">
+            {metrics_html}
+          </div>
           <div class="guide-trio" aria-label="导读三行">
             <p id="guide-one-liner"><strong>一句话：</strong>{one_liner}</p>
             <p id="guide-audience"><strong>谁该读：</strong>{audience}</p>
@@ -1458,10 +1575,7 @@ def render_report(data):
         date=esc(data.get("date", "")),
         status=esc(data.get("status", "已发布")),
         baseline=esc(data.get("baseline", "")),
-        short_title=esc(data.get("short_title") or data.get("title", "评审报告")),
         full_title=esc(data.get("title", "评审报告")),
-        primary_action=esc(data.get("primary_action", "打印 / 导出 PDF")),
-        header_pills=header_pills,
         metrics_html=metrics_html,
         nav_html=nav_html,
         first_nav_title=esc(first_nav_title),
@@ -1495,21 +1609,18 @@ def _contrast(fg_rgb, bg_rgb):
 
 
 def check_design_html(html_text):
-    """机械守卫：逐项检查 FW-MAP-ADMIN v6 与 MAP 托管兼容约束。返回问题列表（空列表代表全部通过）。"""
+    """机械守卫：逐项检查 FW-MAP-ADMIN v6、托管沙箱兼容与渲染完整度。返回问题列表。"""
     errors = []
     if "<main" not in html_text or "data-page-header" not in html_text:
         errors.append("R-01: 缺少 <main> 或 [data-page-header] 正式骨架标记")
 
     stripped_tokens = re.sub(r"/\* 颜色开始.*?\*/.*?/\* 颜色结束 \*/", "", html_text, flags=re.S)
-    hardcoded_hex = re.findall(r"(?<![&\w-])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", stripped_tokens)
-    # 排除锚点 href="#sec-1" 之类（带字母 g-z 的不会匹配 hex，纯 hex 锚点跳过 href="#..."）
     no_href = re.sub(r'href="#[0-9a-fA-F]+"', "", stripped_tokens)
     hardcoded_hex = re.findall(r"(?<![&\w-])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", no_href)
     hardcoded_rgb = re.findall(r"\brgba?\s*\(\s*\d", no_href)
     if hardcoded_hex or hardcoded_rgb:
         errors.append("R-02: 语义变量块之外存在写死的颜色字面量: {0}".format((hardcoded_hex + hardcoded_rgb)[:6]))
 
-    # R-03: 明暗双主题对比度下限 >= 4.5
     light_bgs = {
         "bg-base": [241, 240, 236],
         "bg-card": [254, 254, 253],
@@ -1531,9 +1642,6 @@ def check_design_html(html_text):
             if ratio < 4.5:
                 errors.append("R-03 (浅色): {0} 在 {1} 上对比度仅 {2:.2f} (<4.5)".format(fg_name, bg_name, ratio))
 
-    if _contrast([255, 255, 255], [63, 93, 69]) < 4.5:
-        errors.append("R-03 (浅色): 主按钮文字对比度不足 4.5")
-
     dark_base = [20, 20, 24]
     dark_card = _blend([255, 255, 255, 0.08], dark_base)
     dark_nested = _blend([255, 255, 255, 0.05], dark_card)
@@ -1552,24 +1660,36 @@ def check_design_html(html_text):
             if ratio < 4.5:
                 errors.append("R-03 (深色): {0} 在 {1} 上对比度仅 {2:.2f} (<4.5)".format(fg_name, bg_name, ratio))
 
-    if _contrast([36, 25, 21], [217, 119, 87]) < 4.5:
-        errors.append("R-03 (深色): 主按钮文字对比度不足 4.5")
-
-    # R-04: 零 emoji
-    emoji_re = re.compile(
-        "[\U0001F300-\U0001FAFF\U00002700-\U000027BF\U00002600-\U000026FF]"
-    )
+    emoji_re = re.compile("[\U0001F300-\U0001FAFF\U00002700-\U000027BF\U00002600-\U000026FF]")
     if emoji_re.search(html_text):
         errors.append("R-04: 页面源码包含 emoji 字符")
 
-    # R-05: 最多一个主按钮实例
     body_part = html_text.split("</style>")[-1].split("<script>")[0]
     if len(re.findall(r'class="[^"]*\bmap-btn-primary\b', body_part)) > 1:
         errors.append("R-05: 页面中出现超过 1 个主按钮 (.map-btn-primary)")
 
-    # R-27: 不出现键鼠专属操作提示（排除 <pre><code> 代码证据块）
-    prose_only = re.sub(r"<pre>.*?</pre>", "", body_part, flags=re.S)
-    prose_only = re.sub(r"<[^>]+>", " ", prose_only)
+    # 正文防二次转义裸标签泄露（排除 <pre> 代码块）
+    body_no_pre = re.sub(r"<pre>.*?</pre>", "", body_part, flags=re.S)
+    leaked_tags = re.findall(r"&lt;/?(?:code|strong|em)&gt;", body_no_pre, re.I)
+    if leaked_tags:
+        errors.append("RENDER: 正文存在二次转义泄露的原始 HTML 标签（共 {0} 处）".format(len(leaked_tags)))
+
+    # 防沙箱 iframe 失效 API（如 window.print() 与 localStorage）
+    script_part = html_text.split("<script>")[-1].split("</script>")[0] if "<script>" in html_text else ""
+    if "window.print(" in script_part:
+        errors.append("MAP-SANDBOX: 禁止在托管页绑定 window.print()（MAP 沙箱 iframe 未授 allow-modals，点击会静默报错）")
+    if "localStorage" in html_text:
+        errors.append("MAP-HOSTING: 禁止使用 localStorage（iframe 沙箱下会抛异常或失效）")
+    if re.search(r'<(?:script|link)\b[^>]+(?:src|href)="https?://', html_text, re.I):
+        errors.append("MAP-HOSTING: 禁止依赖外部 CDN 脚本或样式表")
+
+    # 防空筛选按钮 (0)
+    zero_filters = re.findall(r'data-finding-filter="[^"]+"[^>]*>[^<]*\(0\)', body_part)
+    if zero_filters:
+        errors.append("UX-FILTER: 存在 0 条目的无效筛选按钮: {0}".format(zero_filters[:3]))
+
+    # R-27: 不出现键鼠专属操作提示（排除 <pre> 代码块）
+    prose_only = re.sub(r"<[^>]+>", " ", body_no_pre)
     mouse_hits = re.findall(r"拖拽|拖到|拖进|右键|悬停|双击|Ctrl|Cmd|⌘|Shift", prose_only)
     if mouse_hits:
         errors.append("R-27: 文案包含依赖鼠标或外接键盘的词汇: {0}".format(sorted(set(mouse_hits))))
@@ -1584,11 +1704,6 @@ def check_design_html(html_text):
     if raw_radii:
         errors.append("R-29: 存在未走 var(--radius-*) 的像素圆角: {0}".format(raw_radii[:5]))
 
-    # MAP 托管规范：禁 localStorage，禁外部 CDN 脚本/样式，必填导读三行
-    if "localStorage" in html_text:
-        errors.append("MAP-HOSTING: 禁止使用 localStorage（iframe 沙箱下会抛异常或失效）")
-    if re.search(r'<(?:script|link)\b[^>]+(?:src|href)="https?://', html_text, re.I):
-        errors.append("MAP-HOSTING: 禁止依赖外部 CDN 脚本或样式表")
     for label in ("一句话：", "谁该读：", "读完能做什么："):
         if label not in body_part:
             errors.append("READABILITY: 缺少导读三行标签 {0}".format(label))
@@ -1611,7 +1726,7 @@ def main(argv=None):
             for e in errs:
                 print("FAIL:", e, file=sys.stderr)
             return 1
-        print("PASS: FW-MAP-ADMIN v6 设计规范、双主题对比度、导读三行与 MAP 托管兼容性检查全部通过")
+        print("PASS: FW-MAP-ADMIN v6 设计规范、双主题对比度、防裸标签泄露、无沙箱死按钮与导读三行检查全部通过")
         return 0
 
     if not args.input or not args.output:
