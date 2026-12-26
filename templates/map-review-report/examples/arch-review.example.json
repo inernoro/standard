@@ -1,0 +1,67 @@
+{
+  "report_id": "ARCH-REVIEW-EXAMPLE",
+  "version": "v1.0",
+  "date": "2026-12-26",
+  "status": "示例模板",
+  "title": "示例项目架构、安全与代码深度评审报告",
+  "short_title": "示例项目架构评审报告",
+  "baseline": "org/repo main@0123456789ab",
+  "primary_action": "打印 / 导出 PDF",
+  "guide": {
+    "one_liner": "裁定结论为「调整当前方案」：保留现有核心领域模型与独立密钥库设计，收敛跨进程胖共享模块并修复鉴权前置缺失等高危根因问题。",
+    "audience": "被审项目架构师、前后端技术负责人、安全评审人与发布决策负责人。",
+    "takeaway": "确认保留与收敛的技术路线，按优先级清单指派根因修复任务并用红绿测试闭环验收。"
+  },
+  "summary_metrics": [
+    { "label": "路线裁定", "value": "调整当前方案", "tone": "info" },
+    { "label": "已核实问题", "value": "1 项示例根因", "tone": "warning" },
+    { "label": "自动测试门禁", "value": "待补齐", "tone": "danger" }
+  ],
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "仓库调查范围与路线结论",
+      "nav_title": "范围与路线结论",
+      "nav_badge": "调整方案",
+      "view_group": "route",
+      "blocks": [
+        {
+          "kind": "callout",
+          "tone": "info",
+          "title": "路线裁定：调整当前方案",
+          "paragraphs": ["保留核心数据契约，消除全局拦截器早于权限切面执行的架构隐患。"]
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "实现层已核实问题",
+      "nav_title": "实现层问题",
+      "nav_badge": "1 项",
+      "view_group": "findings",
+      "blocks": [
+        {
+          "kind": "findings",
+          "filters": [
+            { "id": "all", "label": "全部 (1)" },
+            { "id": "high", "label": "高危 (1)" }
+          ],
+          "items": [
+            {
+              "id": "I-01",
+              "severity": "high",
+              "confidence": "高",
+              "nature": "性质：根因缺陷",
+              "tags": ["security"],
+              "title": "全局幂等缓存早于权限校验执行且未绑定请求体摘要",
+              "evidence": "<code>src/web/IdempotencyInterceptor.java:93-156</code>",
+              "scenario": "同租户低权限账号复用已缓存的幂等键请求同一写接口。",
+              "impact": "绕过权限切面直接读取缓存响应，或吞没用户修正后的重试参数。",
+              "fix": "将幂等拦截移至 RBAC 与组织鉴权之后，绑定操作人、组织作用域与载荷 SHA-256。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

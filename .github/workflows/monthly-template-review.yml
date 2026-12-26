@@ -1,0 +1,92 @@
+name: Monthly Template Evaluation & MAP Publish
+
+on:
+  schedule:
+    # 北京时间每月 28~31 日 18:00 触发，由任务内日历守卫精确限定在当月最后一天执行
+    - cron: "0 10 28-31 * *"
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "指定评测月份（YYYY-MM，留空则取当前月）"
+        required: false
+        default: ""
+      force_run:
+        description: "非月末当天也立即运行"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate-templates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check if today is month-end (Asia/Shanghai)
+        id: gate
+        run: |
+          TOMORROW_DAY="$(TZ=Asia/Shanghai date -d tomorrow +%d)"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force_run }}" = "true" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          elif [ "$TOMORROW_DAY" = "01" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "非当月最后一天（明日为 ${TOMORROW_DAY} 日），跳过本次定时窗口。"
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.gate.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        if: steps.gate.outputs.should_run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify single-source sync & unit tests
+        if: steps.gate.outputs.should_run == 'true'
+        run: |
+          python3 tools/render_standard.py --check
+          python3 -m unittest discover -s tests -v
+
+      - name: Evaluate all template categories & verify MAP v6 design spec
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          EVAL_MONTH: ${{ inputs.month }}
+        run: |
+          if [ -n "$EVAL_MONTH" ]; then
+            python3 templates/map-review-report/evaluate_templates.py --month "$EVAL_MONTH" --out-dir dist/monthly-template-review
+          else
+            python3 templates/map-review-report/evaluate_templates.py --out-dir dist/monthly-template-review
+          fi
+          for html_file in dist/monthly-template-review/*.html; do
+            python3 templates/map-review-report/render_map_report.py --check-design "$html_file"
+          done
+
+      - name: Upload monthly template evaluation report artifact
+        if: steps.gate.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: monthly-template-evaluation-report
+          path: dist/monthly-template-review/
+          retention-days: 90
+
+      - name: Publish public permanent report to MAP Web Hosting (when MAP_API_KEY is configured)
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          MAP_API_KEY: ${{ secrets.MAP_API_KEY }}
+          MAP_TEMPLATE_REVIEW_SITE_ID: ${{ secrets.MAP_TEMPLATE_REVIEW_SITE_ID }}
+          EVAL_MONTH: ${{ inputs.month }}
+        run: |
+          if [ -z "$MAP_API_KEY" ]; then
+            echo "未配置 MAP_API_KEY Secret，保留 Actions 构件产物，跳过远端推送。"
+            exit 0
+          fi
+          if [ -n "$EVAL_MONTH" ]; then
+            python3 templates/map-review-report/evaluate_templates.py --month "$EVAL_MONTH" --out-dir dist/monthly-template-review --publish-map
+          else
+            python3 templates/map-review-report/evaluate_templates.py --out-dir dist/monthly-template-review --publish-map
+          fi
