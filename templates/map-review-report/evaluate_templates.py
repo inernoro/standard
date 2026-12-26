@@ -508,7 +508,7 @@ def publish_to_map(html_path, payload):
     api_key = os.environ.get("MAP_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("未设置 MAP_API_KEY 环境变量，跳过远端发布")
-    mcp_url = os.environ.get("MAP_MCP_URL", "https://map.ebcone.net/api/open/mcp").strip()
+    mcp_url = os.environ.get("MAP_MCP_URL", "https://map.ebcone.net/api/mcp").strip()
     site_id = os.environ.get("MAP_TEMPLATE_REVIEW_SITE_ID", "").strip()
     folder = os.environ.get("MAP_TEMPLATE_REVIEW_FOLDER", "审查报告").strip()
 
@@ -531,8 +531,14 @@ def publish_to_map(html_path, payload):
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=30) as resp:
-            raw = resp.read().decode("utf-8")
-        msg = json.loads(raw)
+            raw = resp.read().decode("utf-8").strip()
+        if raw.startswith("event:") or "\ndata:" in raw or raw.startswith("data:"):
+            data_lines = [ln[5:].strip() for ln in raw.splitlines() if ln.startswith("data:") and ln[5:].strip()]
+            msg = json.loads(data_lines[-1])
+        else:
+            msg = json.loads(raw)
+        if msg.get("error"):
+            raise RuntimeError("MAP MCP 错误 ({0}): {1}".format(tool_name, msg["error"]))
         text_blocks = [c.get("text", "") for c in msg.get("result", {}).get("content", []) if c.get("type") == "text"]
         return json.loads(text_blocks[0]) if text_blocks else msg
 
@@ -543,21 +549,25 @@ def publish_to_map(html_path, payload):
         up_info = mcp_call("map_web_get_upload_info", {"siteId": site_id, "clientRequestId": "tpl-up-" + str(uuid.uuid4())})
         info = up_info["data"]
         upload_url = info["uploadUrl"].replace("http://map.ebcone.net/", "https://map.ebcone.net/")
+        req_id = "tpl-file-" + str(uuid.uuid4())
         boundary = "----MapBoundary" + uuid.uuid4().hex
         part = (
             "--{0}\r\n"
+            'Content-Disposition: form-data; name="clientRequestId"\r\n\r\n'
+            "{1}\r\n"
+            "--{0}\r\n"
             'Content-Disposition: form-data; name="file"; filename="index.html"\r\n'
             "Content-Type: text/html; charset=utf-8\r\n\r\n"
-            "{1}\r\n"
+            "{2}\r\n"
             "--{0}--\r\n"
-        ).format(boundary, html_text).encode("utf-8")
+        ).format(boundary, req_id, html_text).encode("utf-8")
         ureq = urllib.request.Request(
             upload_url,
             data=part,
             headers={
                 "Authorization": "Bearer " + info["uploadToken"],
                 "Content-Type": "multipart/form-data; boundary=" + boundary,
-                "Idempotency-Key": "tpl-file-" + str(uuid.uuid4()),
+                "Idempotency-Key": req_id,
             },
             method="POST",
         )
