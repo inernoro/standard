@@ -152,21 +152,21 @@
 - 下个月只做三件事（负责人、日期）：
 ```
 
-## F-09 架构、安全与代码评审报告（MAP 设计规范 HTML）
+## F-09 统一风格审查报告模板（MAP 设计规范 HTML）
 
-适用于开工设计评审、重大调整方案评审及全仓架构/安全/代码穿透审查。完整渲染器、数据契约与设计规范守卫位于标准仓库的 `templates/map-review-report/`（https://github.com/inernoro/standard/tree/main/templates/map-review-report）。
+适用于审查体系中的 **R2 架构审查**、**R3 专项安全审查**、**R4 临时深度综合评判**（架构 + 安全 + 代码穿透评审），以及 R1/R5/R6 的线上阅读导读页。各类审查的 MECE 分工与口径边界见 `REVIEW-ARCHITECTURE.md`（https://github.com/inernoro/standard/blob/main/REVIEW-ARCHITECTURE.md）。完整渲染器、数据契约与设计规范守卫位于标准仓库的 `templates/map-review-report/`（https://github.com/inernoro/standard/tree/main/templates/map-review-report）。
 
 ```bash
 python3 templates/map-review-report/render_map_report.py --input report-data.json --output dist/index.html
 python3 templates/map-review-report/render_map_report.py --check-design dist/index.html
 ```
 
-- 必填结构：第一屏导读三行（`一句话` / `谁该读` / `读完能做什么`）、调查范围与基线提交、关键假设与未确认外部信息、方案层取舍对比、路线裁定、带源码行号证据的根因问题清单、最优先处理的三件事、可暂时接受的剩余风险。
-- 托管要求：遵循 MAP 系统设计规范（`FW-MAP-ADMIN v6`），零外部 CDN、零 `localStorage`、双主题对比度不低于 `4.5:1`、无嵌套四边描边；发布至 MAP 网页托管时设为公开（`visibility=public`）且永久有效（`expiresInDays=0`）。
+- 必填结构：顶部审查类型定位条（`review_code` + `review_type` + `score_boundary`，清晰区分“路线裁定/实证缺陷清单”与 `standard` 平时考分数）、第一屏导读三行（`一句话` / `谁该读` / `读完能做什么`）、固定吸顶章节导航、基线与调查范围、关键假设与未确认外部信息、方案层取舍对比、明确裁定、带源码行号证据的根因问题清单、最优先处理项与剩余风险。
+- 托管要求：遵循 MAP 系统设计规范（`FW-MAP-ADMIN v6`），零外部 CDN、零 `localStorage`、零 `window.print()` 沙箱死按钮、双主题对比度不低于 `4.5:1`、无嵌套四边描边；发布至 MAP 网页托管时设为公开（`visibility=public`）且永久有效（`expiresInDays=0`）。
 
-## F-10 月底各类模板定期评测报告
+## F-10 月底模板规范与风格巡检报告（机制自审）
 
-每月最后一天自动评测标准仓库内全部模板（`F-01`～`F-10`、`tools/paper.py` 正式 PDF 版式与 `skills/delivery-quality-review/` 技能模板）在导读可读性、MAP 设计规范、证据防呆和单源同步四个维度的健康度，并同步生成公开托管报告。
+每月最后一天自动对标准仓库内全部模板（`F-01`～`F-10`、`tools/paper.py` 正式 PDF 版式、`skills/delivery-quality-review/` 技能模板与 `REVIEW-ARCHITECTURE.md` 审查体系文档）执行机械门禁核验（导读可读性、MAP 风格一致、证据防呆、单源同步与兼容）。本巡检属于**机制自审**，只输出机械门禁通过项与待整改问题清单，**不打也不混淆 `standard` 平时考分数**。
 
 ```bash
 python3 templates/map-review-report/evaluate_templates.py --out-dir dist/monthly-template-review

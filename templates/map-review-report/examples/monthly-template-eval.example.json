@@ -1,30 +1,33 @@
 {
-  "report_id": "STD-TPL-EVAL-2026-12",
+  "report_id": "STD-TPL-AUDIT-2026-12",
+  "review_code": "META",
+  "review_type": "机制自审 · 模板规范与风格巡检",
+  "score_boundary": "机械门禁核验与待改清单（不出具也不替代 standard 100 条平时考分数）",
   "version": "v0.6.3",
   "date": "2026-12-26",
-  "status": "月底定时评测",
-  "title": "《研发质量审查标准》2026-12 月底各类模板定期评测报告",
-  "baseline": "inernoro/standard@bd2356d7e6e8 (v0.6.3)",
+  "status": "月底自动巡检",
+  "title": "《研发质量审查标准》2026-12 月底模板规范与风格巡检报告",
+  "baseline": "inernoro/standard@0949d88b5c08 (v0.6.3)",
   "guide": {
-    "one_liner": "2026-12 月底对 standard 仓库五大类共 12 份模板完成机械体检：综合均分 93.2 分（优秀），单源同步「零漂移」，共检出 2 项待改进项。",
-    "audience": "《研发质量审查标准》维护者、各业务线质量评审负责人，以及复用评审报告与上线验收模板的工程团队。",
-    "takeaway": "按四维得分一眼识别薄弱模板族，依据第 03 节连续编号的检出问题直接安排下月修订与验证。"
+    "one_liner": "2026-12 月底对 standard 仓库 6 类模板与审查体系文档完成机械门禁巡检：17/20 项门禁通过（3/6 类全通过），单源同步「零漂移」，共检出 2 项待改问题（本巡检属机制自审，不打 standard 平时考分数）。",
+    "audience": "《研发质量审查标准》维护者、各业务线质量评审负责人，以及复用统一风格 HTML 模板与上线验收模板的工程团队。",
+    "takeaway": "确认 R1～R6 六类审查的 MECE 分工与口径边界，核对全仓模板风格与同步门禁状态，并按第 03 节检出清单安排下月整改。"
   },
   "summary_metrics": [
     {
-      "label": "评测月份",
+      "label": "巡检月份",
       "value": "2026-12",
       "tone": "info"
     },
     {
-      "label": "覆盖模板",
-      "value": "5 类 / 12 份",
+      "label": "覆盖资产",
+      "value": "6 类模板与体系文档",
       "tone": "neutral"
     },
     {
-      "label": "综合均分",
-      "value": "93.2 / 100（优秀）",
-      "tone": "success"
+      "label": "机械门禁",
+      "value": "17 / 20 项通过",
+      "tone": "info"
     },
     {
       "label": "单源同步",
@@ -32,66 +35,153 @@
       "tone": "success"
     },
     {
-      "label": "MAP v6 守卫",
-      "value": "通过",
-      "tone": "success"
+      "label": "待改问题",
+      "value": "2 项",
+      "tone": "warning"
     }
   ],
   "sections": [
     {
       "id": "sec-1",
-      "title": "评测口径与模板资产盘点",
-      "nav_title": "评测口径与盘点",
-      "nav_badge": "5 类",
-      "tag": "月底自动执行",
+      "title": "审查体系 MECE 定位与口径边界（R1～R6）",
+      "nav_title": "MECE 审查体系定位",
+      "nav_badge": "6 类 + 自审",
+      "tag": "权威来源：REVIEW-ARCHITECTURE.md",
       "blocks": [
         {
-          "kind": "prose",
-          "text": "本报告由 <code>templates/map-review-report/evaluate_templates.py</code> 在每月月底定时生成，基于《研发质量审查标准》核心价值观、MAP《文档说人话标准》与 MAP 系统设计规范（FW-MAP-ADMIN v6）对全仓五大类模板执行机械守卫与真实运行校验。"
+          "kind": "callout",
+          "tone": "info",
+          "title": "口径铁律：standard 的分数（R5）和专项审查找出来的问题（R1～R4 / 模板巡检）是两码事",
+          "paragraphs": [
+            "<strong>《研发质量审查标准》百分制分数</strong>只由 <strong>R5（平时考，<code>tools/qr.py + score.py</code>）</strong> 产出，衡量团队过去一个月的研发方式合规度；<strong>代码审查（R1）、架构审查（R2）、安全审查（R3）、临时深度综合评判（R4）与本模板巡检（META）</strong>只产出路线裁定、实证缺陷清单或机械门禁状态，<strong>绝不自造百分制总分混淆标准考核口径</strong>。"
+          ]
         },
         {
-          "kind": "bars",
+          "kind": "table",
+          "col_widths": [
+            "8%",
+            "21%",
+            "21%",
+            "24%",
+            "26%"
+          ],
+          "nowrap_cols": [
+            0
+          ],
+          "recommended_col": 1,
+          "columns": [
+            "编号",
+            "审查类型",
+            "触发时机",
+            "统一风格与产出载体",
+            "与 standard 分数/放行的关系"
+          ],
           "rows": [
-            {
-              "label": "<code>T-01</code> 项目立约与需求决策模板组（F-01 ~ F-03）",
-              "percent": 91,
-              "value": "91 / 100 分",
-              "tone": "info"
-            },
-            {
-              "label": "<code>T-02</code> 上线发布与应急复盘模板组（F-04 ~ F-08）",
-              "percent": 91,
-              "value": "91 / 100 分",
-              "tone": "info"
-            },
-            {
-              "label": "<code>T-03</code> MAP 设计规范 HTML 评审模板（F-09 / F-10）",
-              "percent": 97,
-              "value": "97 / 100 分",
-              "tone": "success"
-            },
-            {
-              "label": "<code>T-04</code> 平时考与上线大考 PDF 模板（paper.py）",
-              "percent": 91,
-              "value": "91 / 100 分",
-              "tone": "info"
-            },
-            {
-              "label": "<code>T-05</code> AI 技能包与评审记录模板（delivery-quality-review）",
-              "percent": 96,
-              "value": "96 / 100 分",
-              "tone": "success"
-            }
+            [
+              "<strong>R1</strong>",
+              "代码审查（Code Review）",
+              "每次 PR 合入开发/发布分支前",
+              "PR 批准 / 修改意见",
+              "不打分；执行率进平时考 <code>1-01</code>/<code>1-09</code> 与 <code>L-20</code>"
+            ],
+            [
+              "<strong>R2</strong>",
+              "架构审查（含开工设计）",
+              "新建服务、改存储/接口/部署/核心域写代码前",
+              "MAP 统一风格 HTML + ADR（<code>F-03</code>）",
+              "不打分；通过后才写代码，沉淀为项目约定与系统全图"
+            ],
+            [
+              "<strong>R3</strong>",
+              "专项安全审查",
+              "高风险暴露面改动、合规审计或安全事件驱动",
+              "MAP 统一风格 HTML 漏洞清单与阻断要求",
+              "不打分；未关高危项直接阻断 <code>L-01</code>～<code>L-05</code>、<code>L-21</code>"
+            ],
+            [
+              "<strong>R4</strong>",
+              "<strong>临时深度综合评判（本次插入）</strong>",
+              "存量仓库摸底、接手遗留系统或技术路线争议时",
+              "MAP 统一风格 HTML：路线四选一裁定 + 根因缺陷清单",
+              "<strong>与 standard 分数两码事</strong>：不打平时分、不替代大考；未关致命/高危项供 <code>L-21</code> 阻断"
+            ],
+            [
+              "<strong>R5</strong>",
+              "<code>standard</code> 平时考（月度考核）",
+              "每月固定考上一个自然月（摸底可用 <code>current</code>）",
+              "<strong>唯一 standard 百分制分数</strong> + 红线 + 正式 PDF",
+              "唯一计分入口；≥75 且守住流程红线才可进上线大考"
+            ],
+            [
+              "<strong>R6</strong>",
+              "<code>standard</code> 上线审查（大考与验收规定）",
+              "每次生产上线、大版本、首次客户部署",
+              "四选一放行结论 + 不可改 PDF 指纹报告",
+              "最终一票否决闸门：汇合 R5、22 必考项、底线清单与 R1～R4 未关阻断项"
+            ],
+            [
+              "<strong>META</strong>",
+              "机制自审 · 模板规范与风格巡检（本报告）",
+              "每月月底自动巡检标准仓库全部模板与文档",
+              "MAP 统一风格 HTML：机械门禁状态 + 待改清单",
+              "<strong>不打 standard 分数</strong>；只管模板可读性、风格一致、防呆与单源同步"
+            ]
           ]
         }
       ]
     },
     {
       "id": "sec-2",
-      "title": "各类模板四维评分明细",
-      "nav_title": "四维评分明细",
-      "nav_badge": "93.2 分",
+      "title": "全仓模板机械门禁核验明细",
+      "nav_title": "模板门禁核验明细",
+      "nav_badge": "17/20 通过",
+      "tag": "仅机械核验 · 不打假分数",
       "blocks": [
+        {
+          "kind": "prose",
+          "text": "以下结果由 <code>templates/map-review-report/evaluate_templates.py</code> 实时执行机械断言得出（不适用项标 <code>—</code>），仅记录门禁通过状态与实证事实，不出具百分制评分。"
+        },
+        {
+          "kind": "bars",
+          "rows": [
+            {
+              "label": "<code>T-01</code> 审查体系 MECE 总览与定位规范",
+              "percent": 100.0,
+              "value": "4 / 4 项门禁通过",
+              "tone": "success"
+            },
+            {
+              "label": "<code>T-02</code> 项目立约与需求决策模板（F-01 ~ F-03）",
+              "percent": 66.7,
+              "value": "2 / 3 项门禁通过",
+              "tone": "warning"
+            },
+            {
+              "label": "<code>T-03</code> 上线发布与应急复盘模板（F-04 ~ F-08）",
+              "percent": 66.7,
+              "value": "2 / 3 项门禁通过",
+              "tone": "warning"
+            },
+            {
+              "label": "<code>T-04</code> MAP 统一风格 HTML 模板（F-09 / F-10）",
+              "percent": 100.0,
+              "value": "4 / 4 项门禁通过",
+              "tone": "success"
+            },
+            {
+              "label": "<code>T-05</code> 平时考与上线大考 PDF 模板（paper.py）",
+              "percent": 66.7,
+              "value": "2 / 3 项门禁通过",
+              "tone": "warning"
+            },
+            {
+              "label": "<code>T-06</code> AI 技能包与评审记录模板（delivery-quality-review）",
+              "percent": 100.0,
+              "value": "3 / 3 项门禁通过",
+              "tone": "success"
+            }
+          ]
+        },
         {
           "kind": "table",
           "col_widths": [
@@ -101,8 +191,8 @@
             "7.5%",
             "7.5%",
             "7.5%",
-            "9%",
-            "22%"
+            "10%",
+            "21%"
           ],
           "nowrap_cols": [
             2,
@@ -115,62 +205,72 @@
           "columns": [
             "模板类别",
             "覆盖资产",
-            "导读/25",
-            "规范/25",
-            "防呆/30",
-            "同步/20",
-            "总分",
-            "核验说明"
+            "导读三行",
+            "风格规范",
+            "证据防呆",
+            "同步兼容",
+            "巡检状态",
+            "核验事实"
           ],
           "rows": [
             [
-              "<code>T-01</code> 项目立约与需求决策模板组（F-01 ~ F-03）",
-              "<code>appendix/F-templates.md</code>、<code>tools/snapshot.example.json</code>",
-              "21 / 25",
-              "22 / 25",
-              "28 / 30",
-              "20 / 20",
-              "<strong>91 / 100</strong>",
-              "覆盖项目约定、验收标准与技术决定记录，与技能包模板一致。"
+              "<code>T-01</code> 审查体系 MECE 总览与定位规范",
+              "<code>REVIEW-ARCHITECTURE.md</code>、<code>README.md</code>",
+              "通过",
+              "通过",
+              "通过",
+              "一致",
+              "<strong>全部通过</strong>",
+              "覆盖 R1～R6 六类审查与机制自审，明确划清 standard 平时分与专项缺陷清单边界。"
             ],
             [
-              "<code>T-02</code> 上线发布与应急复盘模板组（F-04 ~ F-08）",
+              "<code>T-02</code> 项目立约与需求决策模板（F-01 ~ F-03）",
+              "<code>appendix/F-templates.md</code>、<code>snapshot.example.json</code>",
+              "<strong>缺导读</strong>",
+              "—",
+              "通过",
+              "一致",
+              "<strong>待整改 (2/3)</strong>",
+              "项目约定 JSON 字段完整且与技能包单源一致；附录 F 顶部待补三行导读。"
+            ],
+            [
+              "<code>T-03</code> 上线发布与应急复盘模板（F-04 ~ F-08）",
               "上线单、补救卡、事故复盘、风险登记、质量月报",
-              "21 / 25",
-              "21 / 25",
-              "29 / 30",
-              "20 / 20",
-              "<strong>91 / 100</strong>",
-              "事故复盘绑定「新增会失败的自动检查（必填）」，上线单绑定放行报告指纹。"
+              "<strong>缺导读</strong>",
+              "—",
+              "通过",
+              "一致",
+              "<strong>待整改 (2/3)</strong>",
+              "事故复盘强制绑定「新增会失败的自动检查（必填）」，上线单绑定放行报告指纹。"
             ],
             [
-              "<code>T-03</code> MAP 设计规范 HTML 评审模板（F-09 / F-10）",
+              "<code>T-04</code> MAP 统一风格 HTML 模板（F-09 / F-10）",
               "<code>render_map_report.py</code>、<code>schema.json</code>、<code>evaluate_templates.py</code>",
-              "25 / 25",
-              "24 / 25",
-              "28 / 30",
-              "20 / 20",
-              "<strong>97 / 100</strong>",
-              "通过 FW-MAP-ADMIN v6 语义色、防裸标签泄露、无沙箱死按钮、自动计数筛选与双栏批注锚点自检。"
+              "通过",
+              "通过",
+              "通过",
+              "一致",
+              "<strong>全部通过</strong>",
+              "通过 FW-MAP-ADMIN v6、吸顶导航守卫、防裸标签/双重实体泄露、零沙箱死按钮与 MECE 定位条探针。"
             ],
             [
-              "<code>T-04</code> 平时考与上线大考 PDF 模板（paper.py）",
+              "<code>T-05</code> 平时考与上线大考 PDF 模板（paper.py）",
               "<code>tools/paper.py</code>、<code>tools/issue.py</code>",
-              "23 / 25",
-              "23 / 25",
-              "30 / 30",
-              "15 / 20",
-              "<strong>91 / 100</strong>",
-              "具备 A4 检验单印章、机器证据转人话与 SHA-256 指纹；存在 Python <3.12 语法限制。"
+              "通过",
+              "—",
+              "通过",
+              "<strong>不兼容</strong>",
+              "<strong>待整改 (2/3)</strong>",
+              "具备不可改 A4 检验单印章与 SHA-256 指纹；存在 Python <3.12 语法限制。"
             ],
             [
-              "<code>T-05</code> AI 技能包与评审记录模板（delivery-quality-review）",
-              "<code>skills/delivery-quality-review/SKILL.md</code>、<code>QUICKSTART.md</code>",
-              "24 / 25",
-              "23 / 25",
-              "29 / 30",
-              "20 / 20",
-              "<strong>96 / 100</strong>",
+              "<code>T-06</code> AI 技能包与评审记录模板（delivery-quality-review）",
+              "<code>skills/delivery-quality-review/</code>、<code>QUICKSTART.md</code>",
+              "通过",
+              "—",
+              "通过",
+              "一致",
+              "<strong>全部通过</strong>",
               "强制分离已证实/合理怀疑/未知风险，禁止无证据判达标，并与根仓库单源同步。"
             ]
           ]
@@ -216,8 +316,8 @@
               "evidence_items": [
                 "<code>appendix/F-templates.md:1-5</code> 仅有一句复制替换提示，缺少「一句话 / 谁该读 / 读完能做什么」三行导读。"
               ],
-              "scenario": "新接入团队首次打开附录 F，需要快速定位开工立约、架构评审、上线发布与月底复盘分别该用哪份模板时。",
-              "impact": "读者需通篇向下滚动逐节查看，才能分清 F-01 至 F-10 各自的适用阶段。",
+              "scenario": "新接入团队首次打开附录 F，需要快速定位 R1～R6 审查与发版各阶段应复制哪份模板时。",
+              "impact": "读者需通篇向下滚动逐节查看，才能分清 F-01 至 F-10 各自的适用场景。",
               "fix": "在 <code>appendix/F-templates.md</code> 顶部增补三行导读与按阶段分组的速查表，并执行 <code>tools/render_standard.py</code> 同步技能包。",
               "id": "M-01"
             },
@@ -230,10 +330,10 @@
               ],
               "title": "<code>tools/paper.py</code> 使用了 Python 3.12+ 专属 f-string 嵌套双引号语法",
               "evidence_items": [
-                "<code>tools/paper.py</code> 在当前 Python 3.9 环境下 AST 解析失败：第 74 行语法错误：f-string: unmatched '('"
+                "<code>tools/paper.py</code> 在 Python 3.9 语法解析模式下失败：第 74 行语法错误：f-string: unmatched '('"
               ],
-              "scenario": "在 macOS 自带 Python 3.9 或企业常用 Python 3.10/3.11 宿主机执行 <code>tools/issue.py</code> 或跑全量单测时。",
-              "impact": "<code>test_issue.py</code> 与 <code>test_fair.py</code> 无法导入执行，阻碍无容器环境一键出报告。",
+              "scenario": "在 macOS 自带 Python 3.9 或常见 Python 3.10/3.11 宿主机执行 <code>tools/issue.py</code> 或跑全量单测时。",
+              "impact": "<code>test_issue.py</code> 与 <code>test_fair.py</code> 无法导入执行，阻碍无容器环境一键出正式 PDF 放行报告。",
               "fix": "将 <code>tools/paper.py:74</code> 内层字典键改用单引号或提前赋局部变量，即可无损兼容 Python 3.9 至 3.13。",
               "id": "M-02"
             }
@@ -243,7 +343,7 @@
     },
     {
       "id": "sec-4",
-      "title": "下月模板治理行动计划",
+      "title": "下月模板治理与风格统一行动计划",
       "nav_title": "下月治理计划",
       "nav_badge": "3 项",
       "blocks": [
@@ -253,23 +353,23 @@
             {
               "step": "动作 1 · 兼容加固",
               "title": "保持全仓脚本兼容 Python 3.9 ~ 3.13",
-              "body": "消除 <code>tools/paper.py</code> 中的 Python 3.12 专属嵌套双引号写法，确保 macOS 与各类 CI 容器免升级即可运行。"
+              "body": "消除 <code>tools/paper.py:74</code> 中的 Python 3.12 专属嵌套双引号写法，确保 macOS 与各类 CI 容器免升级即可运行正式 PDF 放行报告脚本。"
             },
             {
               "step": "动作 2 · 入口升级",
-              "title": "为附录 F 补齐三行导读与阶段速查表",
-              "body": "按「立约 -> 需求 -> 架构评审 -> 上线 -> 应急 -> 月底复盘」串联 F-01 至 F-10，降低跨团队首次选型成本。"
+              "title": "为附录 F 补齐三行导读与按 R1～R6 分组速查表",
+              "body": "串联 F-01 至 F-10 与 <code>REVIEW-ARCHITECTURE.md</code> 的六类审查定位，降低跨团队首次选型成本。"
             },
             {
-              "step": "动作 3 · 定时归档",
-              "title": "月底自动更新固定公开永久评测页",
-              "body": "通过 GitHub Actions 月底定时流水线与本地 Automation 双通道巡检，将当月最新评测结果原地更新至 MAP「审查报告」公开永久链接。"
+              "step": "动作 3 · 定时自审",
+              "title": "月底自动巡检并原地更新公开永久页",
+              "body": "通过 GitHub Actions 月底定时流水线与本地 Automation 双通道巡检，将最新机械门禁结果与待改清单原地更新至 MAP「审查报告」公开永久链接。"
             }
           ]
         }
       ]
     }
   ],
-  "footer_left": "inernoro/standard 月底各类模板定期评测报告 · 自动生成于 2026-12-26",
-  "footer_right": "FW-MAP-ADMIN v6 · Monthly Template Governance"
+  "footer_left": "inernoro/standard 机制自审 · 月底模板规范与风格巡检报告 · 生成于 2026-12-26",
+  "footer_right": "FW-MAP-ADMIN v6 · MECE Review Architecture"
 }

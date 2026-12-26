@@ -92,15 +92,26 @@ def skill_copy(readme):
     # 技能包里的副本：去掉只在仓库首页有意义的部分，链接改成技能包里的位置
     s = re.sub(re.escape(RSTART) + r".*?" + re.escape(REND) + r"\n", "", readme, flags=re.S)
     s = s.replace("](VALUES.md)", "](values.md)")
+    s = s.replace("](REVIEW-ARCHITECTURE.md)", "](review-architecture.md)")
     s = re.sub(r"\]\((tools/|standard/|LICENSE)", r"](../\1", s)
     return re.sub(r"\]\((CHANGELOG|CONTRIBUTING)\.md\)", r"](https://github.com/inernoro/standard/blob/main/\1.md)", s)
+
+def review_arch_skill_copy(text):
+    # 审查体系全景架构同步到技能包 references/review-architecture.md 时修正相对链接
+    s = text.replace("](README.md)", "](standard.md)").replace("](VALUES.md)", "](values.md)")
+    s = re.sub(r"\]\((tools/[^)]+)\)", r"](../\1)", s)
+    s = re.sub(r"\]\((policy/[^)]+|templates/[^)]+)\)", r"](https://github.com/inernoro/standard/blob/main/\1)", s)
+    return s
 
 SKILL = os.path.join(ROOT, "skills", "delivery-quality-review")
 # 技能包要能单独复制使用：目录结构与仓库一致（tools/ 与 standard/），教材放在 references/handbook/
 COPIES = [(f"tools/{n}", f"tools/{n}") for n in ("check.py", "qr.py", "score.py", "gate.py", "issue.py", "paper.py", "bank.py", "review.py")] + [("standard/criteria.json", "standard/criteria.json"), ("standard/scenarios.json", "standard/scenarios.json"), ("standard/explain.json", "standard/explain.json"), ("standard/sources.json", "standard/sources.json"), ("tools/snapshot.example.json", "templates/snapshot.json"), ("VALUES.md", "references/values.md"), ("LICENSE", "LICENSE"), ("LICENSE-MIT", "LICENSE-MIT")]
 
 def wanted(readme_new):
-    out = {os.path.join(SKILL, "references", "standard.md"): skill_copy(readme_new)}
+    out = {
+        os.path.join(SKILL, "references", "standard.md"): skill_copy(readme_new),
+        os.path.join(SKILL, "references", "review-architecture.md"): review_arch_skill_copy(open(os.path.join(ROOT, "REVIEW-ARCHITECTURE.md"), encoding="utf-8").read()),
+    }
     for src, dst in COPIES: out[os.path.join(SKILL, dst)] = open(os.path.join(ROOT, src), encoding="utf-8").read()
     C, S = (json.load(open(os.path.join(ROOT, "standard", n), encoding="utf-8")) for n in ("criteria.json", "scenarios.json"))
     scen = render_scenarios(S, C["launch"]); out[os.path.join(ROOT, "appendix", "A-scenarios.md")] = scen

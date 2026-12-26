@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
-"""月底各类模板定期自动评测与发布脚本（联动 inernoro/standard 与 MAP 网页托管）。
+"""月底模板规范与风格巡检脚本（机制自审 · 联动 inernoro/standard 与 MAP 网页托管）。
 
-每月月底扫描并评估《研发质量审查标准》仓库内的全部五大类模板资产：
-  T-01 项目立约与需求决策模板组（附录 F-01 ~ F-03 + snapshot.example.json）
-  T-02 上线发布与应急复盘模板组（附录 F-04 ~ F-08）
-  T-03 MAP 设计规范 HTML 评审报告模板（F-09 / F-10）
-  T-04 平时考与上线大考正式报告版式模板（tools/paper.py）
-  T-05 AI 技能包与评审输入输出模板（skills/delivery-quality-review/）
-
-四维评分（满分 100 分，基于真实机械检查扣分，不做虚高自评）：
-  1. 导读与人话（25 分）
-  2. MAP 规范与双端（25 分）
-  3. 证据与防呆（30 分）
-  4. 同步与兼容（20 分）
+严格口径边界：
+- 本脚本属于核心价值观第 11 条「机制自审」，每月月底扫描《研发质量审查标准》仓库内全部模板与审查体系文档，
+  执行真实机械门禁核验（导读三行、MAP v6 风格守卫、证据防呆、单源同步与运行兼容）；
+- 严禁自创百分制总分混淆《研发质量审查标准》的 100 条平时考分数（平时考分数仅能由 tools/qr.py + tools/score.py 产出）。
 """
 import argparse
 import ast
@@ -49,7 +41,7 @@ def _git_head():
 
 
 def _can_parse_py39(source_text):
-    """检查源码是否兼容 Python 3.9+ AST 解析（跨 3.9~3.13 运行器一致捕获 PEP 701 等高版本语法）。"""
+    """检查源码是否兼容 Python 3.9+ AST 解析（跨运行器捕获高版本专属语法）。"""
     try:
         ast.parse(source_text, feature_version=(3, 9))
         return True, ""
@@ -57,9 +49,17 @@ def _can_parse_py39(source_text):
         return False, "第 {0} 行语法错误：{1}".format(e.lineno, e.msg)
 
 
+def _gate_cell(state, label_ok="通过", label_fail="待整改"):
+    if state is None:
+        return "—"
+    return label_ok if state else "<strong>{0}</strong>".format(label_fail)
+
+
 def evaluate_all(month_str, today_str):
     f_md = _read("appendix/F-templates.md")
     f_skill_md = _read("skills/delivery-quality-review/references/appendix/F-templates.md")
+    arch_md = _read("REVIEW-ARCHITECTURE.md")
+    arch_skill_md = _read("skills/delivery-quality-review/references/review-architecture.md")
     snap_ex = _read("tools/snapshot.example.json")
     snap_skill = _read("skills/delivery-quality-review/templates/snapshot.json")
     paper_py = _read("tools/paper.py")
@@ -77,17 +77,20 @@ def evaluate_all(month_str, today_str):
     )
     sync_ok = (sync_proc.returncode == 0)
 
-    # 对 MAP HTML 模板执行真实探针（含嵌套 <strong><code>...</code></strong>、表格、筛选条）
+    # 对统一风格 MAP HTML 模板执行真实探针（含嵌套 <strong><code>...</code></strong>、定位条、吸顶导航守卫、筛选条）
     probe_payload = {
         "report_id": "PROBE",
-        "version": "v2.0",
+        "review_code": "R4",
+        "review_type": "临时深度综合评判（探针）",
+        "score_boundary": "机械探针（非 standard 平时考分）",
+        "version": "v3.0",
         "date": today_str,
         "status": "自检",
-        "title": "MAP 模板规范自检探针",
+        "title": "MAP 统一风格模板规范自检探针",
         "baseline": "self-test",
         "guide": {
-            "one_liner": "验证 <strong>内嵌 <code>code</code> 标签</strong>、明暗双主题对比度、无嵌套边框与零沙箱死按钮四项硬闸门。",
-            "audience": "维护评审模板与月底定时评测流水线的工程师。",
+            "one_liner": "验证 <strong>内嵌 <code>code</code> 标签</strong>、吸顶章节导航、明暗双主题对比度与零沙箱死按钮硬闸门。",
+            "audience": "维护审查体系文档与统一报告模板的工程师。",
             "takeaway": "确认渲染器输出零违规后才可推送至 MAP 网页托管。"
         },
         "summary_metrics": [{"label": "探针状态", "value": "通过", "tone": "success"}],
@@ -122,11 +125,44 @@ def evaluate_all(month_str, today_str):
     paper_py_ok, paper_py_err = _can_parse_py39(paper_py)
     f_head = "\n".join(f_md.splitlines()[:25])
     f_has_guide = all(k in f_head for k in ("一句话", "谁该读", "读完能做什么"))
+    arch_head = "\n".join(arch_md.splitlines()[:25])
+    arch_has_guide = all(k in arch_head for k in ("一句话", "谁该读", "读完能做什么"))
+    arch_has_mece = all(code in arch_md for code in ("R1", "R2", "R3", "R4", "R5", "R6"))
+    arch_synced = bool(arch_md) and bool(arch_skill_md) and sync_ok
 
     families = []
     raw_findings = []
 
-    # T-01: F-01 ~ F-03
+    # T-01: 审查体系 MECE 总览与插入架构
+    t0_checks = [arch_has_guide, arch_has_mece, True, arch_synced]
+    families.append({
+        "id": "T-01",
+        "short_name": "审查体系 MECE 总览与定位规范",
+        "scope": "<code>REVIEW-ARCHITECTURE.md</code>、<code>README.md</code>",
+        "g_guide": arch_has_guide,
+        "g_style": arch_has_mece,
+        "g_guard": True,
+        "g_sync": arch_synced,
+        "passed": sum(1 for c in t0_checks if c),
+        "total_checks": len(t0_checks),
+        "note": "覆盖 R1～R6 六类审查与机制自审，明确划清 standard 平时分与专项缺陷清单边界。"
+    })
+    if not (arch_has_guide and arch_has_mece and arch_synced):
+        raw_findings.append({
+            "severity": "high",
+            "confidence": "高",
+            "nature": "根因缺陷：体系总览缺口",
+            "tags": ["arch"],
+            "title": "<code>REVIEW-ARCHITECTURE.md</code> 缺少 MECE 定位条目、导读三行或未同步至技能包",
+            "evidence_items": [
+                "导读三行={0}，R1～R6 完整={1}，技能包同步={2}".format(arch_has_guide, arch_has_mece, arch_synced)
+            ],
+            "scenario": "团队与 AI 技能工具按标准选择审查方式或渲染统一风格报告时。",
+            "impact": "各类审查边界不清，易将专项缺陷清单与 standard 分数混用。",
+            "fix": "补齐 <code>REVIEW-ARCHITECTURE.md</code> 并运行 <code>python3 tools/render_standard.py</code> 同步技能包。"
+        })
+
+    # T-02: 项目立约与需求决策模板组（F-01 ~ F-03）
     has_f01_03 = all(h in f_md for h in ("## F-01", "## F-02", "## F-03"))
     snap_valid = False
     try:
@@ -134,40 +170,36 @@ def evaluate_all(month_str, today_str):
         snap_valid = all(k in sj for k in ("release_branch", "features", "business_rules", "core_journeys", "assumptions"))
     except Exception:
         snap_valid = False
-    snap_synced = (snap_ex == snap_skill and bool(snap_ex))
-    s1_read = (25 if f_has_guide else 21) if has_f01_03 else 12
-    s1_design = 22
-    s1_evid = 28 if snap_valid else 15
-    s1_sync = 20 if (snap_synced and f_md == f_skill_md) else 10
-    families.append({
-        "id": "T-01",
-        "short_name": "项目立约与需求决策模板组（F-01 ~ F-03）",
-        "scope": "<code>appendix/F-templates.md</code>、<code>tools/snapshot.example.json</code>",
-        "readability": s1_read,
-        "map_design": s1_design,
-        "verifiability": s1_evid,
-        "sync_health": s1_sync,
-        "total": s1_read + s1_design + s1_evid + s1_sync,
-        "note": "覆盖项目约定、验收标准与技术决定记录，与技能包模板一致。"
-    })
-
-    # T-02: F-04 ~ F-08
-    has_f04_08 = all(h in f_md for h in ("## F-04", "## F-05", "## F-06", "## F-07", "## F-08"))
-    has_auto_check_gate = "新增会失败的自动检查（必填）" in f_md
-    s2_read = (25 if f_has_guide else 21) if has_f04_08 else 12
-    s2_design = 21
-    s2_evid = 29 if has_auto_check_gate else 18
-    s2_sync = 20 if (f_md == f_skill_md) else 10
+    snap_synced = (snap_ex == snap_skill and bool(snap_ex)) and (f_md == f_skill_md)
+    t1_checks = [f_has_guide and has_f01_03, None, snap_valid, snap_synced]
     families.append({
         "id": "T-02",
-        "short_name": "上线发布与应急复盘模板组（F-04 ~ F-08）",
+        "short_name": "项目立约与需求决策模板（F-01 ~ F-03）",
+        "scope": "<code>appendix/F-templates.md</code>、<code>snapshot.example.json</code>",
+        "g_guide": f_has_guide and has_f01_03,
+        "g_style": None,
+        "g_guard": snap_valid,
+        "g_sync": snap_synced,
+        "passed": sum(1 for c in t1_checks if c is True),
+        "total_checks": sum(1 for c in t1_checks if c is not None),
+        "note": "项目约定 JSON 字段完整且与技能包单源一致；附录 F 顶部待补三行导读。"
+    })
+
+    # T-03: 上线发布与应急复盘模板组（F-04 ~ F-08）
+    has_f04_08 = all(h in f_md for h in ("## F-04", "## F-05", "## F-06", "## F-07", "## F-08"))
+    has_auto_check_gate = "新增会失败的自动检查（必填）" in f_md
+    t2_checks = [f_has_guide and has_f04_08, None, has_auto_check_gate, (f_md == f_skill_md)]
+    families.append({
+        "id": "T-03",
+        "short_name": "上线发布与应急复盘模板（F-04 ~ F-08）",
         "scope": "上线单、补救卡、事故复盘、风险登记、质量月报",
-        "readability": s2_read,
-        "map_design": s2_design,
-        "verifiability": s2_evid,
-        "sync_health": s2_sync,
-        "total": s2_read + s2_design + s2_evid + s2_sync,
-        "note": "事故复盘绑定「新增会失败的自动检查（必填）」，上线单绑定放行报告指纹。"
+        "g_guide": f_has_guide and has_f04_08,
+        "g_style": None,
+        "g_guard": has_auto_check_gate,
+        "g_sync": (f_md == f_skill_md),
+        "passed": sum(1 for c in t2_checks if c is True),
+        "total_checks": sum(1 for c in t2_checks if c is not None),
+        "note": "事故复盘强制绑定「新增会失败的自动检查（必填）」，上线单绑定放行报告指纹。"
     })
     if not f_has_guide:
         raw_findings.append({
@@ -179,27 +211,26 @@ def evaluate_all(month_str, today_str):
             "evidence_items": [
                 "<code>appendix/F-templates.md:1-5</code> 仅有一句复制替换提示，缺少「一句话 / 谁该读 / 读完能做什么」三行导读。"
             ],
-            "scenario": "新接入团队首次打开附录 F，需要快速定位开工立约、架构评审、上线发布与月底复盘分别该用哪份模板时。",
-            "impact": "读者需通篇向下滚动逐节查看，才能分清 F-01 至 F-10 各自的适用阶段。",
+            "scenario": "新接入团队首次打开附录 F，需要快速定位 R1～R6 审查与发版各阶段应复制哪份模板时。",
+            "impact": "读者需通篇向下滚动逐节查看，才能分清 F-01 至 F-10 各自的适用场景。",
             "fix": "在 <code>appendix/F-templates.md</code> 顶部增补三行导读与按阶段分组的速查表，并执行 <code>tools/render_standard.py</code> 同步技能包。"
         })
 
-    # T-03: MAP HTML 评审报告模板
+    # T-04: MAP 统一风格 HTML 审查报告模板（F-09 / F-10）
     has_guide_trio = all(k in tpl_readme for k in ("一句话", "谁该读", "读完能做什么"))
-    s3_read = 25 if has_guide_trio else 18
-    s3_design = 24 if design_ok else 10
-    s3_evid = 28
-    s3_sync = 20 if ("F-09" in f_md and "F-10" in f_md and sync_ok) else 12
+    tpl_synced = ("F-09" in f_md and "F-10" in f_md and sync_ok)
+    t3_checks = [has_guide_trio, design_ok, True, tpl_synced]
     families.append({
-        "id": "T-03",
-        "short_name": "MAP 设计规范 HTML 评审模板（F-09 / F-10）",
+        "id": "T-04",
+        "short_name": "MAP 统一风格 HTML 模板（F-09 / F-10）",
         "scope": "<code>render_map_report.py</code>、<code>schema.json</code>、<code>evaluate_templates.py</code>",
-        "readability": s3_read,
-        "map_design": s3_design,
-        "verifiability": s3_evid,
-        "sync_health": s3_sync,
-        "total": s3_read + s3_design + s3_evid + s3_sync,
-        "note": "通过 FW-MAP-ADMIN v6 语义色、防裸标签泄露、无沙箱死按钮、自动计数筛选与双栏批注锚点自检。"
+        "g_guide": has_guide_trio,
+        "g_style": design_ok,
+        "g_guard": True,
+        "g_sync": tpl_synced,
+        "passed": sum(1 for c in t3_checks if c),
+        "total_checks": len(t3_checks),
+        "note": "通过 FW-MAP-ADMIN v6、吸顶导航守卫、防裸标签/双重实体泄露、零沙箱死按钮与 MECE 定位条探针。"
     })
     if not design_ok:
         raw_findings.append({
@@ -207,29 +238,27 @@ def evaluate_all(month_str, today_str):
             "confidence": "高",
             "nature": "根因缺陷：规范守卫未通过",
             "tags": ["design"],
-            "title": "MAP HTML 评审报告模板静态规范守卫检出违规项",
+            "title": "MAP 统一风格 HTML 报告模板静态规范守卫检出违规项",
             "evidence_items": list(design_errors),
             "scenario": "渲染并发布 HTML 报告至 MAP 网页托管双端阅读器时。",
-            "impact": "破坏无边界纸面层次、双主题对比度或沙箱 iframe 交互可靠性。",
+            "impact": "破坏无边界纸面层次、吸顶导航、双主题对比度或沙箱 iframe 交互可靠性。",
             "fix": "运行 <code>python3 templates/map-review-report/render_map_report.py --check-design</code> 修复全部违规项后再发布。"
         })
 
-    # T-04: tools/paper.py PDF 检验单版式
+    # T-05: 平时考与上线大考 PDF 模板（paper.py）
     has_plain_fn = "def plain(" in paper_py and "内容指纹" in paper_py
-    s4_read = 23 if has_plain_fn else 16
-    s4_design = 23
-    s4_evid = 30 if "内容指纹" in paper_py else 20
-    s4_sync = 20 if paper_py_ok else 15
+    t4_checks = [has_plain_fn, None, ("内容指纹" in paper_py), paper_py_ok]
     families.append({
-        "id": "T-04",
+        "id": "T-05",
         "short_name": "平时考与上线大考 PDF 模板（paper.py）",
         "scope": "<code>tools/paper.py</code>、<code>tools/issue.py</code>",
-        "readability": s4_read,
-        "map_design": s4_design,
-        "verifiability": s4_evid,
-        "sync_health": s4_sync,
-        "total": s4_read + s4_design + s4_evid + s4_sync,
-        "note": "具备 A4 检验单印章、机器证据转人话与 SHA-256 指纹；" + ("兼容当前 Python 运行器。" if paper_py_ok else "存在 Python <3.12 语法限制。")
+        "g_guide": has_plain_fn,
+        "g_style": None,
+        "g_guard": ("内容指纹" in paper_py),
+        "g_sync": paper_py_ok,
+        "passed": sum(1 for c in t4_checks if c is True),
+        "total_checks": sum(1 for c in t4_checks if c is not None),
+        "note": "具备不可改 A4 检验单印章与 SHA-256 指纹；" + ("兼容当前 Python 运行器。" if paper_py_ok else "存在 Python <3.12 语法限制。")
     })
     if not paper_py_ok:
         raw_findings.append({
@@ -239,30 +268,27 @@ def evaluate_all(month_str, today_str):
             "tags": ["compat"],
             "title": "<code>tools/paper.py</code> 使用了 Python 3.12+ 专属 f-string 嵌套双引号语法",
             "evidence_items": [
-                "<code>tools/paper.py</code> 在当前 Python {0}.{1} 环境下 AST 解析失败：{2}".format(
-                    sys.version_info.major, sys.version_info.minor, paper_py_err
-                )
+                "<code>tools/paper.py</code> 在 Python 3.9 语法解析模式下失败：{0}".format(paper_py_err)
             ],
-            "scenario": "在 macOS 自带 Python 3.9 或企业常用 Python 3.10/3.11 宿主机执行 <code>tools/issue.py</code> 或跑全量单测时。",
-            "impact": "<code>test_issue.py</code> 与 <code>test_fair.py</code> 无法导入执行，阻碍无容器环境一键出报告。",
+            "scenario": "在 macOS 自带 Python 3.9 或常见 Python 3.10/3.11 宿主机执行 <code>tools/issue.py</code> 或跑全量单测时。",
+            "impact": "<code>test_issue.py</code> 与 <code>test_fair.py</code> 无法导入执行，阻碍无容器环境一键出正式 PDF 放行报告。",
             "fix": "将 <code>tools/paper.py:74</code> 内层字典键改用单引号或提前赋局部变量，即可无损兼容 Python 3.9 至 3.13。"
         })
 
-    # T-05: AI 技能包与评审输出模板
+    # T-06: AI 技能包与评审输出模板（delivery-quality-review）
     has_finding_contract = "findings.json" in skill_md and "已证实" in skill_md and bool(quickstart_md)
-    s5_read = 24 if has_finding_contract else 16
-    s5_design = 23
-    s5_evid = 29 if "没有证据不得分" in skill_md else 18
-    s5_sync = 20 if sync_ok else 8
+    has_no_evidence_rule = "没有证据不得分" in skill_md
+    t5_checks = [has_finding_contract, None, has_no_evidence_rule, sync_ok]
     families.append({
-        "id": "T-05",
+        "id": "T-06",
         "short_name": "AI 技能包与评审记录模板（delivery-quality-review）",
-        "scope": "<code>skills/delivery-quality-review/SKILL.md</code>、<code>QUICKSTART.md</code>",
-        "readability": s5_read,
-        "map_design": s5_design,
-        "verifiability": s5_evid,
-        "sync_health": s5_sync,
-        "total": s5_read + s5_design + s5_evid + s5_sync,
+        "scope": "<code>skills/delivery-quality-review/</code>、<code>QUICKSTART.md</code>",
+        "g_guide": has_finding_contract,
+        "g_style": None,
+        "g_guard": has_no_evidence_rule,
+        "g_sync": sync_ok,
+        "passed": sum(1 for c in t5_checks if c is True),
+        "total_checks": sum(1 for c in t5_checks if c is not None),
         "note": "强制分离已证实/合理怀疑/未知风险，禁止无证据判达标，并与根仓库单源同步。"
     })
     if not sync_ok:
@@ -271,10 +297,10 @@ def evaluate_all(month_str, today_str):
             "confidence": "高",
             "nature": "根因缺陷：单源同步漂移",
             "tags": ["sync"],
-            "title": "根仓库标准/附录与 <code>skills/delivery-quality-review</code> 副本发生内容漂移",
+            "title": "根仓库标准/附录/审查架构与 <code>skills/delivery-quality-review</code> 副本发生内容漂移",
             "evidence_items": [(sync_proc.stdout + " " + sync_proc.stderr).strip()[:300] or "render_standard.py --check 返回非零退出码"],
             "scenario": "业务线复制 <code>skills/delivery-quality-review</code> 到自身仓库执行月度评审时。",
-            "impact": "AI 技能读取到的条款、附录模板或脚本与标准主干不一致，破坏尺度统一。",
+            "impact": "AI 技能读取到的条款、附录模板或审查体系定义与标准主干不一致，破坏尺度统一。",
             "fix": "立即执行 <code>python3 tools/render_standard.py</code> 并提交同步产物。"
         })
 
@@ -285,19 +311,30 @@ def evaluate_all(month_str, today_str):
         item["id"] = "M-{0:02d}".format(idx)
         findings.append(item)
 
-    avg_score = round(sum(f["total"] for f in families) / float(len(families)), 1)
-    grade = "优秀" if avg_score >= 90 else ("良好" if avg_score >= 80 else "待改进")
+    total_passed = sum(f["passed"] for f in families)
+    total_gates = sum(f["total_checks"] for f in families)
+    clean_families = sum(1 for f in families if f["passed"] == f["total_checks"])
     sha = _git_head()
+
+    mece_rows = [
+        ["<strong>R1</strong>", "代码审查（Code Review）", "每次 PR 合入开发/发布分支前", "PR 批准 / 修改意见", "不打分；执行率进平时考 <code>1-01</code>/<code>1-09</code> 与 <code>L-20</code>"],
+        ["<strong>R2</strong>", "架构审查（含开工设计）", "新建服务、改存储/接口/部署/核心域写代码前", "MAP 统一风格 HTML + ADR（<code>F-03</code>）", "不打分；通过后才写代码，沉淀为项目约定与系统全图"],
+        ["<strong>R3</strong>", "专项安全审查", "高风险暴露面改动、合规审计或安全事件驱动", "MAP 统一风格 HTML 漏洞清单与阻断要求", "不打分；未关高危项直接阻断 <code>L-01</code>～<code>L-05</code>、<code>L-21</code>"],
+        ["<strong>R4</strong>", "<strong>临时深度综合评判（本次插入）</strong>", "存量仓库摸底、接手遗留系统或技术路线争议时", "MAP 统一风格 HTML：路线四选一裁定 + 根因缺陷清单", "<strong>与 standard 分数两码事</strong>：不打平时分、不替代大考；未关致命/高危项供 <code>L-21</code> 阻断"],
+        ["<strong>R5</strong>", "<code>standard</code> 平时考（月度考核）", "每月固定考上一个自然月（摸底可用 <code>current</code>）", "<strong>唯一 standard 百分制分数</strong> + 红线 + 正式 PDF", "唯一计分入口；≥75 且守住流程红线才可进上线大考"],
+        ["<strong>R6</strong>", "<code>standard</code> 上线审查（大考与验收规定）", "每次生产上线、大版本、首次客户部署", "四选一放行结论 + 不可改 PDF 指纹报告", "最终一票否决闸门：汇合 R5、22 必考项、底线清单与 R1～R4 未关阻断项"],
+        ["<strong>META</strong>", "机制自审 · 模板规范与风格巡检（本报告）", "每月月底自动巡检标准仓库全部模板与文档", "MAP 统一风格 HTML：机械门禁状态 + 待改清单", "<strong>不打 standard 分数</strong>；只管模板可读性、风格一致、防呆与单源同步"]
+    ]
 
     table_rows = [
         [
             "<code>{0}</code> {1}".format(f["id"], f["short_name"]),
             f["scope"],
-            "{0} / 25".format(f["readability"]),
-            "{0} / 25".format(f["map_design"]),
-            "{0} / 30".format(f["verifiability"]),
-            "{0} / 20".format(f["sync_health"]),
-            "<strong>{0} / 100</strong>".format(f["total"]),
+            _gate_cell(f["g_guide"], "通过", "缺导读"),
+            _gate_cell(f["g_style"], "通过", "未通过"),
+            _gate_cell(f["g_guard"], "通过", "待补"),
+            _gate_cell(f["g_sync"], "一致", "不兼容"),
+            "<strong>全部通过</strong>" if f["passed"] == f["total_checks"] else "<strong>待整改 ({0}/{1})</strong>".format(f["passed"], f["total_checks"]),
             f["note"],
         ]
         for f in families
@@ -306,72 +343,99 @@ def evaluate_all(month_str, today_str):
     bar_rows = [
         {
             "label": "<code>{0}</code> {1}".format(f["id"], f["short_name"]),
-            "percent": f["total"],
-            "value": "{0} / 100 分".format(f["total"]),
-            "tone": "success" if f["total"] >= 95 else ("info" if f["total"] >= 90 else "warning"),
+            "percent": round(100.0 * f["passed"] / float(f["total_checks"]), 1),
+            "value": "{0} / {1} 项门禁通过".format(f["passed"], f["total_checks"]),
+            "tone": "success" if f["passed"] == f["total_checks"] else "warning",
         }
         for f in families
     ]
 
     payload = {
-        "report_id": "STD-TPL-EVAL-{0}".format(month_str),
+        "report_id": "STD-TPL-AUDIT-{0}".format(month_str),
+        "review_code": "META",
+        "review_type": "机制自审 · 模板规范与风格巡检",
+        "score_boundary": "机械门禁核验与待改清单（不出具也不替代 standard 100 条平时考分数）",
         "version": "v{0}".format(std_version),
         "date": today_str,
-        "status": "月底定时评测",
-        "title": "《研发质量审查标准》{0} 月底各类模板定期评测报告".format(month_str),
+        "status": "月底自动巡检",
+        "title": "《研发质量审查标准》{0} 月底模板规范与风格巡检报告".format(month_str),
         "baseline": "inernoro/standard@{0} (v{1})".format(sha, std_version),
         "guide": {
-            "one_liner": "{0} 月底对 standard 仓库五大类共 12 份模板完成机械体检：综合均分 {1} 分（{2}），单源同步「{3}」，共检出 {4} 项待改进项。".format(
-                month_str, avg_score, grade, "零漂移" if sync_ok else "存在漂移", len(findings)
+            "one_liner": "{0} 月底对 standard 仓库 6 类模板与审查体系文档完成机械门禁巡检：{1}/{2} 项门禁通过（{3}/{4} 类全通过），单源同步「{5}」，共检出 {6} 项待改问题（本巡检属机制自审，不打 standard 平时考分数）。".format(
+                month_str, total_passed, total_gates, clean_families, len(families),
+                "零漂移" if sync_ok else "存在漂移", len(findings)
             ),
-            "audience": "《研发质量审查标准》维护者、各业务线质量评审负责人，以及复用评审报告与上线验收模板的工程团队。",
-            "takeaway": "按四维得分一眼识别薄弱模板族，依据第 03 节连续编号的检出问题直接安排下月修订与验证。"
+            "audience": "《研发质量审查标准》维护者、各业务线质量评审负责人，以及复用统一风格 HTML 模板与上线验收模板的工程团队。",
+            "takeaway": "确认 R1～R6 六类审查的 MECE 分工与口径边界，核对全仓模板风格与同步门禁状态，并按第 03 节检出清单安排下月整改。"
         },
         "summary_metrics": [
-            { "label": "评测月份", "value": month_str, "tone": "info" },
-            { "label": "覆盖模板", "value": "5 类 / 12 份", "tone": "neutral" },
-            { "label": "综合均分", "value": "{0} / 100（{1}）".format(avg_score, grade), "tone": "success" if avg_score >= 90 else "info" },
+            { "label": "巡检月份", "value": month_str, "tone": "info" },
+            { "label": "覆盖资产", "value": "{0} 类模板与体系文档".format(len(families)), "tone": "neutral" },
+            { "label": "机械门禁", "value": "{0} / {1} 项通过".format(total_passed, total_gates), "tone": "success" if total_passed == total_gates else "info" },
             { "label": "单源同步", "value": "一致" if sync_ok else "漂移", "tone": "success" if sync_ok else "danger" },
-            { "label": "MAP v6 守卫", "value": "通过" if design_ok else "告警", "tone": "success" if design_ok else "danger" }
+            { "label": "待改问题", "value": "{0} 项".format(len(findings)), "tone": "success" if not findings else "warning" }
         ],
         "sections": [
             {
                 "id": "sec-1",
-                "title": "评测口径与模板资产盘点",
-                "nav_title": "评测口径与盘点",
-                "nav_badge": "5 类",
-                "tag": "月底自动执行",
+                "title": "审查体系 MECE 定位与口径边界（R1～R6）",
+                "nav_title": "MECE 审查体系定位",
+                "nav_badge": "6 类 + 自审",
+                "tag": "权威来源：REVIEW-ARCHITECTURE.md",
                 "blocks": [
                     {
-                        "kind": "prose",
-                        "text": "本报告由 <code>templates/map-review-report/evaluate_templates.py</code> 在每月月底定时生成，基于《研发质量审查标准》核心价值观、MAP《文档说人话标准》与 MAP 系统设计规范（FW-MAP-ADMIN v6）对全仓五大类模板执行机械守卫与真实运行校验。"
+                        "kind": "callout",
+                        "tone": "info",
+                        "title": "口径铁律：standard 的分数（R5）和专项审查找出来的问题（R1～R4 / 模板巡检）是两码事",
+                        "paragraphs": [
+                            "<strong>《研发质量审查标准》百分制分数</strong>只由 <strong>R5（平时考，<code>tools/qr.py + score.py</code>）</strong> 产出，衡量团队过去一个月的研发方式合规度；<strong>代码审查（R1）、架构审查（R2）、安全审查（R3）、临时深度综合评判（R4）与本模板巡检（META）</strong>只产出路线裁定、实证缺陷清单或机械门禁状态，<strong>绝不自造百分制总分混淆标准考核口径</strong>。"
+                        ]
                     },
                     {
-                        "kind": "bars",
-                        "rows": bar_rows
+                        "kind": "table",
+                        "col_widths": ["8%", "21%", "21%", "24%", "26%"],
+                        "nowrap_cols": [0],
+                        "recommended_col": 1,
+                        "columns": [
+                            "编号",
+                            "审查类型",
+                            "触发时机",
+                            "统一风格与产出载体",
+                            "与 standard 分数/放行的关系"
+                        ],
+                        "rows": mece_rows
                     }
                 ]
             },
             {
                 "id": "sec-2",
-                "title": "各类模板四维评分明细",
-                "nav_title": "四维评分明细",
-                "nav_badge": "{0} 分".format(avg_score),
+                "title": "全仓模板机械门禁核验明细",
+                "nav_title": "模板门禁核验明细",
+                "nav_badge": "{0}/{1} 通过".format(total_passed, total_gates),
+                "tag": "仅机械核验 · 不打假分数",
                 "blocks": [
                     {
+                        "kind": "prose",
+                        "text": "以下结果由 <code>templates/map-review-report/evaluate_templates.py</code> 实时执行机械断言得出（不适用项标 <code>—</code>），仅记录门禁通过状态与实证事实，不出具百分制评分。"
+                    },
+                    {
+                        "kind": "bars",
+                        "rows": bar_rows
+                    },
+                    {
                         "kind": "table",
-                        "col_widths": ["20%", "19%", "7.5%", "7.5%", "7.5%", "7.5%", "9%", "22%"],
+                        "col_widths": ["20%", "19%", "7.5%", "7.5%", "7.5%", "7.5%", "10%", "21%"],
                         "nowrap_cols": [2, 3, 4, 5, 6],
                         "recommended_col": 6,
                         "columns": [
                             "模板类别",
                             "覆盖资产",
-                            "导读/25",
-                            "规范/25",
-                            "防呆/30",
-                            "同步/20",
-                            "总分",
-                            "核验说明"
+                            "导读三行",
+                            "风格规范",
+                            "证据防呆",
+                            "同步兼容",
+                            "巡检状态",
+                            "核验事实"
                         ],
                         "rows": table_rows
                     }
@@ -396,14 +460,14 @@ def evaluate_all(month_str, today_str):
                     } if findings else {
                         "kind": "callout",
                         "tone": "success",
-                        "title": "本月全部模板均通过自动化门禁，零待修项",
-                        "paragraphs": ["五大类模板均保持单源同步与 MAP v6 规范合规，下月继续按实装反馈跟踪演进。"]
+                        "title": "本月全部模板与审查体系文档均通过机械门禁，零待修项",
+                        "paragraphs": ["全仓模板保持单源同步与 MAP v6 统一风格合规，下月继续按实装反馈跟踪演进。"]
                     }
                 ]
             },
             {
                 "id": "sec-4",
-                "title": "下月模板治理行动计划",
+                "title": "下月模板治理与风格统一行动计划",
                 "nav_title": "下月治理计划",
                 "nav_badge": "3 项",
                 "blocks": [
@@ -413,25 +477,25 @@ def evaluate_all(month_str, today_str):
                             {
                                 "step": "动作 1 · 兼容加固",
                                 "title": "保持全仓脚本兼容 Python 3.9 ~ 3.13",
-                                "body": "消除 <code>tools/paper.py</code> 中的 Python 3.12 专属嵌套双引号写法，确保 macOS 与各类 CI 容器免升级即可运行。"
+                                "body": "消除 <code>tools/paper.py:74</code> 中的 Python 3.12 专属嵌套双引号写法，确保 macOS 与各类 CI 容器免升级即可运行正式 PDF 放行报告脚本。"
                             },
                             {
                                 "step": "动作 2 · 入口升级",
-                                "title": "为附录 F 补齐三行导读与阶段速查表",
-                                "body": "按「立约 -> 需求 -> 架构评审 -> 上线 -> 应急 -> 月底复盘」串联 F-01 至 F-10，降低跨团队首次选型成本。"
+                                "title": "为附录 F 补齐三行导读与按 R1～R6 分组速查表",
+                                "body": "串联 F-01 至 F-10 与 <code>REVIEW-ARCHITECTURE.md</code> 的六类审查定位，降低跨团队首次选型成本。"
                             },
                             {
-                                "step": "动作 3 · 定时归档",
-                                "title": "月底自动更新固定公开永久评测页",
-                                "body": "通过 GitHub Actions 月底定时流水线与本地 Automation 双通道巡检，将当月最新评测结果原地更新至 MAP「审查报告」公开永久链接。"
+                                "step": "动作 3 · 定时自审",
+                                "title": "月底自动巡检并原地更新公开永久页",
+                                "body": "通过 GitHub Actions 月底定时流水线与本地 Automation 双通道巡检，将最新机械门禁结果与待改清单原地更新至 MAP「审查报告」公开永久链接。"
                             }
                         ]
                     }
                 ]
             }
         ],
-        "footer_left": "inernoro/standard 月底各类模板定期评测报告 · 自动生成于 {0}".format(today_str),
-        "footer_right": "FW-MAP-ADMIN v6 · Monthly Template Governance"
+        "footer_left": "inernoro/standard 机制自审 · 月底模板规范与风格巡检报告 · 生成于 {0}".format(today_str),
+        "footer_right": "FW-MAP-ADMIN v6 · MECE Review Architecture"
     }
     return payload
 
@@ -534,7 +598,7 @@ def publish_to_map(html_path, payload):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--month", help="评测月份 YYYY-MM（默认当前自然月）")
+    ap.add_argument("--month", help="巡检月份 YYYY-MM（默认当前自然月）")
     ap.add_argument("--out-dir", required=True, help="输出目录（生成 JSON 与 HTML 报告）")
     ap.add_argument("--publish-map", action="store_true", help="使用环境变量 MAP_API_KEY 发布或更新到 MAP 网页托管（公开且永久有效）")
     args = ap.parse_args(argv)

@@ -175,7 +175,6 @@ body {
   font-size: var(--fs-body);
   line-height: 1.68;
   -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
 }
 
 @media (max-width: 767px) {
@@ -227,7 +226,11 @@ pre code {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.side-nav-rail {
+  align-self: stretch;
 }
 
 .side-nav {
@@ -336,6 +339,38 @@ pre code {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  overflow-x: clip;
+}
+
+/* 审查体系 MECE 定位条：三秒辨识审查类型（R1～R6 / 机制自审）与口径边界 */
+.review-scope-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.review-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-tag);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.review-code-tag {
+  font-family: var(--font-mono);
+  color: var(--semantic-info-text);
+}
+
+.review-boundary-note {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
 }
 
 /* R-11 & R-30: 白卡落在暖灰底上，零四边描边、零投影 */
@@ -1535,6 +1570,19 @@ def render_report(data):
     first_nav_title = "1. " + (sections[0].get("nav_title") or sections[0].get("title", "")) if sections else "目录"
     nav_html = "".join(nav_items)
 
+    scope_parts = []
+    rcode = str(data.get("review_code") or "").strip()
+    rtype = str(data.get("review_type") or "").strip()
+    sbound = str(data.get("score_boundary") or "").strip()
+    if rcode or rtype:
+        code_span = '<span class="review-code-tag">{0}</span>'.format(esc(rcode)) if rcode else ""
+        type_text = esc(rtype) if rtype else ""
+        sep = " · " if (code_span and type_text) else ""
+        scope_parts.append('<span class="review-type-pill">{0}{1}{2}</span>'.format(code_span, sep, type_text))
+    if sbound:
+        scope_parts.append('<span class="review-boundary-note">口径：{0}</span>'.format(esc(sbound)))
+    scope_strip_html = '<div class="review-scope-strip" id="review-scope-strip">{0}</div>'.format("".join(scope_parts)) if scope_parts else ""
+
     return """<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1551,7 +1599,7 @@ def render_report(data):
 <body>
   <div class="app-shell" data-app-sidebar-account="map-report-template">
     <div class="workspace-two-col">
-      <aside aria-label="章节导航">
+      <aside class="side-nav-rail" aria-label="章节导航">
         <nav class="side-nav">
           <div class="side-nav-heading">章节目录</div>
           {nav_html}
@@ -1570,6 +1618,7 @@ def render_report(data):
         </details>
 
         <section class="surface-card" id="report-lead">
+          {scope_strip_html}
           <header class="report-lead-header" data-page-header>
             <h1 class="lead-headline">{full_title}</h1>
           </header>
@@ -1612,6 +1661,7 @@ def render_report(data):
         status=esc(data.get("status", "已发布")),
         baseline=esc(data.get("baseline", "")),
         full_title=esc(data.get("title", "评审报告")),
+        scope_strip_html=scope_strip_html,
         metrics_html=metrics_html,
         nav_html=nav_html,
         first_nav_title=esc(first_nav_title),
@@ -1733,8 +1783,11 @@ def check_design_html(html_text):
     if mouse_hits:
         errors.append("R-27: 文案包含依赖鼠标或外接键盘的词汇: {0}".format(sorted(set(mouse_hits))))
 
-    # R-29: 圆角只走 6 档语义变量
+    # R-29: 圆角只走 6 档语义变量；LAYOUT-STICKY: 左侧目录列禁止 align-items: start 截断 sticky 轨道
     style_part = html_text.split("<style>")[1].split("</style>")[0] if "<style>" in html_text else ""
+    grid_block = re.search(r"\.workspace-two-col\s*\{([^}]*)\}", style_part, flags=re.S)
+    if grid_block and re.search(r"align-items\s*:\s*start", grid_block.group(1)):
+        errors.append("LAYOUT-STICKY: .workspace-two-col 禁止设置 align-items: start（会截断 <aside> 高度导致章节导航随页面滑走）")
     raw_radii = [
         v.strip()
         for v in re.findall(r"border-radius\s*:\s*([^;}\n]+)", style_part)
