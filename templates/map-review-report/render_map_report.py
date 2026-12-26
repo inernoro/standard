@@ -644,14 +644,14 @@ pre code {
 
 .topo-nodes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 8px;
 }
 
 .topo-node {
   background: var(--bg-card);
   border-radius: var(--radius-item);
-  padding: 8px 10px;
+  padding: 9px 11px;
 }
 
 .topo-node.is-shared {
@@ -664,6 +664,7 @@ pre code {
   font-weight: 600;
   color: var(--text-primary);
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
 }
 
 .topo-node-desc {
@@ -680,21 +681,37 @@ pre code {
   color: var(--text-muted);
 }
 
-/* 数据表：表头与数值列不折行、首列保底宽度、窄屏紧凑键值对卡片 */
+/* 数据表：桌面固定列宽比例防止横向溢出、数值列不折行、窄屏紧凑键值对卡片 */
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-body);
-  margin: 10px 0;
+  margin: 0;
+}
+
+.data-table.has-col-widths {
+  table-layout: fixed;
 }
 
 .data-table th,
 .data-table td {
   text-align: left;
   vertical-align: top;
-  padding: 10px 10px;
+  padding: 9px 8px;
   border-bottom: 1px solid var(--border-faint);
   line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.data-table td code {
+  overflow-wrap: anywhere;
 }
 
 .data-table thead th {
@@ -702,7 +719,8 @@ pre code {
   font-weight: 600;
   color: var(--text-primary);
   background: var(--nested-block-bg);
-  white-space: nowrap;
+  vertical-align: bottom;
+  white-space: normal;
 }
 
 .data-table tbody tr:last-child td {
@@ -717,7 +735,8 @@ pre code {
 
 .data-table td.is-key-col,
 .data-table th.is-key-col {
-  min-width: 112px;
+  width: 96px;
+  min-width: 88px;
   white-space: nowrap;
 }
 
@@ -727,6 +746,15 @@ pre code {
 }
 
 @media (max-width: 899px) {
+  .table-wrap {
+    overflow: visible;
+  }
+  .data-table.has-col-widths {
+    table-layout: auto;
+  }
+  .data-table colgroup {
+    display: none;
+  }
   .data-table,
   .data-table tbody,
   .data-table tr,
@@ -1281,9 +1309,17 @@ def render_block(block, sec_id, idx):
         )
     if kind == "table":
         cols = block.get("columns", [])
+        col_widths = block.get("col_widths") or []
         rec_col = block.get("recommended_col")
         nowrap_cols = set(block.get("nowrap_cols", []))
         key_cols = set(block.get("key_cols", []))
+        colgroup_html = ""
+        table_cls = "data-table"
+        if col_widths and len(col_widths) == len(cols):
+            table_cls = "data-table has-col-widths"
+            colgroup_html = "<colgroup>{0}</colgroup>".format(
+                "".join('<col style="width:{0}" />'.format(esc(w)) for w in col_widths)
+            )
         thead_cells = []
         for c_i, c in enumerate(cols):
             cls_list = []
@@ -1310,8 +1346,8 @@ def render_block(block, sec_id, idx):
                 cls_attr = ' class="{0}"'.format(" ".join(cls_list)) if cls_list else ""
                 tds.append('<td data-label="{0}"{1}>{2}</td>'.format(esc(label), cls_attr, rich_inline(cell)))
             tbody_rows.append("<tr>{0}</tr>".format("".join(tds)))
-        return '<table class="data-table" id="{0}"><thead><tr>{1}</tr></thead><tbody>{2}</tbody></table>'.format(
-            esc(block.get("id") or pid), "".join(thead_cells), "".join(tbody_rows)
+        return '<div class="table-wrap"><table class="{0}" id="{1}">{2}<thead><tr>{3}</tr></thead><tbody>{4}</tbody></table></div>'.format(
+            table_cls, esc(block.get("id") or pid), colgroup_html, "".join(thead_cells), "".join(tbody_rows)
         )
     if kind == "priorities":
         cards = []
@@ -1668,11 +1704,14 @@ def check_design_html(html_text):
     if len(re.findall(r'class="[^"]*\bmap-btn-primary\b', body_part)) > 1:
         errors.append("R-05: 页面中出现超过 1 个主按钮 (.map-btn-primary)")
 
-    # 正文防二次转义裸标签泄露（排除 <pre> 代码块）
+    # 正文防二次转义裸标签或双重实体泄露（排除 <pre> 代码块）
     body_no_pre = re.sub(r"<pre>.*?</pre>", "", body_part, flags=re.S)
     leaked_tags = re.findall(r"&lt;/?(?:code|strong|em)&gt;", body_no_pre, re.I)
     if leaked_tags:
         errors.append("RENDER: 正文存在二次转义泄露的原始 HTML 标签（共 {0} 处）".format(len(leaked_tags)))
+    double_entities = re.findall(r"&amp;(?:gt|lt|amp|quot|#\d+);", body_no_pre, re.I)
+    if double_entities:
+        errors.append("RENDER: 正文存在二次转义 HTML 实体（请在 JSON 中直接写原始符号）: {0}".format(double_entities[:5]))
 
     # 防沙箱 iframe 失效 API（如 window.print() 与 localStorage）
     script_part = html_text.split("<script>")[-1].split("</script>")[0] if "<script>" in html_text else ""

@@ -61,7 +61,7 @@ class MapReportTemplateTest(unittest.TestCase):
             payload = json.load(f)
         html_out = render_map_report.render_report(payload)
         bad = (
-            html_out.replace("</main>", '<div style="color:#ff00aa">右键 &lt;code&gt;leak&lt;/code&gt;</div></main>')
+            html_out.replace("</main>", '<div style="color:#ff00aa">右键 &lt;code&gt;leak&lt;/code&gt; &amp;gt;64</div></main>')
             .replace("</script>", "window.print(); localStorage.getItem('x');\n</script>")
         )
         errs = render_map_report.check_design_html(bad)
@@ -69,6 +69,7 @@ class MapReportTemplateTest(unittest.TestCase):
         self.assertIn("R-02", joined)
         self.assertIn("R-27", joined)
         self.assertIn("RENDER", joined)
+        self.assertIn("二次转义 HTML 实体", joined)
         self.assertIn("MAP-SANDBOX", joined)
         self.assertIn("MAP-HOSTING", joined)
 

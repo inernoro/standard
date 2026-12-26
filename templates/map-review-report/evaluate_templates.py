@@ -49,9 +49,9 @@ def _git_head():
 
 
 def _can_parse_py39(source_text):
-    """检查源码是否兼容 Python 3.9+ AST 解析（当前运行器若为 3.9 可直接捕获 PEP 701 等高版本语法）。"""
+    """检查源码是否兼容 Python 3.9+ AST 解析（跨 3.9~3.13 运行器一致捕获 PEP 701 等高版本语法）。"""
     try:
-        ast.parse(source_text)
+        ast.parse(source_text, feature_version=(3, 9))
         return True, ""
     except SyntaxError as e:
         return False, "第 {0} 行语法错误：{1}".format(e.lineno, e.msg)
@@ -120,7 +120,8 @@ def evaluate_all(month_str, today_str):
     design_ok = (len(design_errors) == 0)
 
     paper_py_ok, paper_py_err = _can_parse_py39(paper_py)
-    f_has_guide = all(k in f_md for k in ("一句话", "谁该读", "读完能做什么"))
+    f_head = "\n".join(f_md.splitlines()[:25])
+    f_has_guide = all(k in f_head for k in ("一句话", "谁该读", "读完能做什么"))
 
     families = []
     raw_findings = []
@@ -359,16 +360,16 @@ def evaluate_all(month_str, today_str):
                 "blocks": [
                     {
                         "kind": "table",
-                        "key_cols": [0],
+                        "col_widths": ["20%", "19%", "7.5%", "7.5%", "7.5%", "7.5%", "9%", "22%"],
                         "nowrap_cols": [2, 3, 4, 5, 6],
                         "recommended_col": 6,
                         "columns": [
                             "模板类别",
-                            "覆盖资产路径",
-                            "导读 (25)",
-                            "规范 (25)",
-                            "防呆 (30)",
-                            "同步 (20)",
+                            "覆盖资产",
+                            "导读/25",
+                            "规范/25",
+                            "防呆/30",
+                            "同步/20",
                             "总分",
                             "核验说明"
                         ],

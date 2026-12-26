@@ -4,9 +4,9 @@
   "date": "2026-12-26",
   "status": "月底定时评测",
   "title": "《研发质量审查标准》2026-12 月底各类模板定期评测报告",
-  "baseline": "inernoro/standard@483fa154176a (v0.6.3)",
+  "baseline": "inernoro/standard@bd2356d7e6e8 (v0.6.3)",
   "guide": {
-    "one_liner": "2026-12 月底对 standard 仓库五大类共 12 份模板完成机械体检：综合均分 94.8 分（优秀），单源同步「零漂移」，共检出 1 项待改进项。",
+    "one_liner": "2026-12 月底对 standard 仓库五大类共 12 份模板完成机械体检：综合均分 93.2 分（优秀），单源同步「零漂移」，共检出 2 项待改进项。",
     "audience": "《研发质量审查标准》维护者、各业务线质量评审负责人，以及复用评审报告与上线验收模板的工程团队。",
     "takeaway": "按四维得分一眼识别薄弱模板族，依据第 03 节连续编号的检出问题直接安排下月修订与验证。"
   },
@@ -23,7 +23,7 @@
     },
     {
       "label": "综合均分",
-      "value": "94.8 / 100（优秀）",
+      "value": "93.2 / 100（优秀）",
       "tone": "success"
     },
     {
@@ -54,15 +54,15 @@
           "rows": [
             {
               "label": "<code>T-01</code> 项目立约与需求决策模板组（F-01 ~ F-03）",
-              "percent": 95,
-              "value": "95 / 100 分",
-              "tone": "success"
+              "percent": 91,
+              "value": "91 / 100 分",
+              "tone": "info"
             },
             {
               "label": "<code>T-02</code> 上线发布与应急复盘模板组（F-04 ~ F-08）",
-              "percent": 95,
-              "value": "95 / 100 分",
-              "tone": "success"
+              "percent": 91,
+              "value": "91 / 100 分",
+              "tone": "info"
             },
             {
               "label": "<code>T-03</code> MAP 设计规范 HTML 评审模板（F-09 / F-10）",
@@ -90,12 +90,19 @@
       "id": "sec-2",
       "title": "各类模板四维评分明细",
       "nav_title": "四维评分明细",
-      "nav_badge": "94.8 分",
+      "nav_badge": "93.2 分",
       "blocks": [
         {
           "kind": "table",
-          "key_cols": [
-            0
+          "col_widths": [
+            "20%",
+            "19%",
+            "7.5%",
+            "7.5%",
+            "7.5%",
+            "7.5%",
+            "9%",
+            "22%"
           ],
           "nowrap_cols": [
             2,
@@ -107,11 +114,11 @@
           "recommended_col": 6,
           "columns": [
             "模板类别",
-            "覆盖资产路径",
-            "导读 (25)",
-            "规范 (25)",
-            "防呆 (30)",
-            "同步 (20)",
+            "覆盖资产",
+            "导读/25",
+            "规范/25",
+            "防呆/30",
+            "同步/20",
             "总分",
             "核验说明"
           ],
@@ -119,21 +126,21 @@
             [
               "<code>T-01</code> 项目立约与需求决策模板组（F-01 ~ F-03）",
               "<code>appendix/F-templates.md</code>、<code>tools/snapshot.example.json</code>",
-              "25 / 25",
+              "21 / 25",
               "22 / 25",
               "28 / 30",
               "20 / 20",
-              "<strong>95 / 100</strong>",
+              "<strong>91 / 100</strong>",
               "覆盖项目约定、验收标准与技术决定记录，与技能包模板一致。"
             ],
             [
               "<code>T-02</code> 上线发布与应急复盘模板组（F-04 ~ F-08）",
               "上线单、补救卡、事故复盘、风险登记、质量月报",
-              "25 / 25",
+              "21 / 25",
               "21 / 25",
               "29 / 30",
               "20 / 20",
-              "<strong>95 / 100</strong>",
+              "<strong>91 / 100</strong>",
               "事故复盘绑定「新增会失败的自动检查（必填）」，上线单绑定放行报告指纹。"
             ],
             [
@@ -174,7 +181,7 @@
       "id": "sec-3",
       "title": "本月检出问题与模板改进项",
       "nav_title": "检出改进项",
-      "nav_badge": "1 项",
+      "nav_badge": "2 项",
       "blocks": [
         {
           "kind": "findings",
@@ -201,6 +208,22 @@
             {
               "severity": "medium",
               "confidence": "高",
+              "nature": "改进项：入口可读性",
+              "tags": [
+                "readability"
+              ],
+              "title": "<code>appendix/F-templates.md</code> 顶部尚未补充「导读三行」与阶段选用索引",
+              "evidence_items": [
+                "<code>appendix/F-templates.md:1-5</code> 仅有一句复制替换提示，缺少「一句话 / 谁该读 / 读完能做什么」三行导读。"
+              ],
+              "scenario": "新接入团队首次打开附录 F，需要快速定位开工立约、架构评审、上线发布与月底复盘分别该用哪份模板时。",
+              "impact": "读者需通篇向下滚动逐节查看，才能分清 F-01 至 F-10 各自的适用阶段。",
+              "fix": "在 <code>appendix/F-templates.md</code> 顶部增补三行导读与按阶段分组的速查表，并执行 <code>tools/render_standard.py</code> 同步技能包。",
+              "id": "M-01"
+            },
+            {
+              "severity": "medium",
+              "confidence": "高",
               "nature": "维护性风险：运行环境兼容",
               "tags": [
                 "compat"
@@ -212,7 +235,7 @@
               "scenario": "在 macOS 自带 Python 3.9 或企业常用 Python 3.10/3.11 宿主机执行 <code>tools/issue.py</code> 或跑全量单测时。",
               "impact": "<code>test_issue.py</code> 与 <code>test_fair.py</code> 无法导入执行，阻碍无容器环境一键出报告。",
               "fix": "将 <code>tools/paper.py:74</code> 内层字典键改用单引号或提前赋局部变量，即可无损兼容 Python 3.9 至 3.13。",
-              "id": "M-01"
+              "id": "M-02"
             }
           ]
         }
