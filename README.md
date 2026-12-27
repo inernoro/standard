@@ -76,6 +76,13 @@
 
 项目约定写“要做成什么”，本标准写“怎么做、怎么考”，两者合起来就是这个项目的**验收标准**。
 
+#### 一键使用《审查框架》（R1～R6 同款样式）
+
+- **给 AI 贴一句话（R4 临时深度评判，把 `R4` 换成 `R1`/`R2`/`R3` 即切专项）**：
+  `读 https://github.com/inernoro/standard 的 REVIEW-ARCHITECTURE.md 和 templates/map-review-report/PLAYBOOK.md，按 R4 只读审查当前仓库并用 review_cli.py 出 MAP 报告。`
+- **命令行一键起稿与渲染**：`python3 templates/map-review-report/review_cli.py init r4 --out review.json && python3 templates/map-review-report/review_cli.py build review.json --out dist/index.html`
+- **R5/R6 一键转同款网页版**：`python3 templates/map-review-report/review_cli.py from-standard <score输出目录> --project <项目名> --out dist/index.html`
+
 ### 怎么运行
 
 需要 Python 3（在 3.12 上测试过）、git，以及已登录的 GitHub 命令行工具 `gh`。

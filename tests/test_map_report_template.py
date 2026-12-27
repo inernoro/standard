@@ -14,6 +14,7 @@ import evaluate_templates  # noqa: E402
 import from_standard_result  # noqa: E402
 import publish_cds_framework  # noqa: E402
 import render_map_report  # noqa: E402
+import review_cli  # noqa: E402
 
 
 class MapReportTemplateTest(unittest.TestCase):
@@ -113,6 +114,18 @@ class MapReportTemplateTest(unittest.TestCase):
         self.assertEqual(publish_cds_framework.validate_bundle(bundle), [])
         self.assertEqual(bundle["tokens"]["frameworkId"], "FW-REVIEW-STANDARD")
         self.assertEqual(bundle["tokens"]["title"], "审查框架")
+
+    def test_review_cli_one_click_init_build_and_check(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            jpath = os.path.join(tmp, "r3.json")
+            hpath = os.path.join(tmp, "r3.html")
+            self.assertEqual(review_cli.main(["init", "r3", "--out", jpath]), 0)
+            self.assertEqual(review_cli.main(["build", jpath, "--out", hpath]), 0)
+            self.assertEqual(review_cli.main(["check", hpath]), 0)
+            self.assertEqual(review_cli.main(["sync-cds", "--check"]), 0)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def test_nested_inline_tags_do_not_leak_escaped_html(self):
         s = render_map_report.rich_inline("<strong>启用 <code>DIRECTORY</code> 与 <code>pnpm</code> 守卫</strong>")

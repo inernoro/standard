@@ -99,6 +99,7 @@ def skill_copy(readme):
 def review_arch_skill_copy(text):
     # 审查体系全景架构同步到技能包 references/review-architecture.md 时修正相对链接
     s = text.replace("](README.md)", "](standard.md)").replace("](VALUES.md)", "](values.md)")
+    s = s.replace("](QUICKSTART.md)", "](https://github.com/inernoro/standard/blob/main/QUICKSTART.md)")
     s = re.sub(r"\]\((tools/[^)]+)\)", r"](../\1)", s)
     s = re.sub(r"\]\((policy/[^)]+|templates/[^)]+)\)", r"](https://github.com/inernoro/standard/blob/main/\1)", s)
     return s

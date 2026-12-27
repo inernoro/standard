@@ -83,7 +83,33 @@ R4 填补了过去「R1 只看单次 PR、R2 只看新设计方案、R3 只看�
 
 ---
 
-## 五、相关入口
+## 五、一键使用方式（人 + AI 开箱即用）
+
+### 方式 1：贴一句话给 AI（无需配环境）
+
+在任意业务仓库打开 Claude Code / Codex / Cursor / Antigravity：
+
+- **R4 临时深度综合评判（架构 + 安全 + 代码）**：
+  `读 https://github.com/inernoro/standard 的 REVIEW-ARCHITECTURE.md 和 templates/map-review-report/PLAYBOOK.md，按 R4 临时深度综合评判只读审查当前仓库（先判路线再审实现，不打 standard 分数），用 review_cli.py 渲染过检并发布到 MAP 网页托管。`
+- **R1 代码审查 / R2 架构审查 / R3 安全审查**：把上面口令里的 `R4 临时深度综合评判` 改为 `R1 代码审查`、`R2 架构审查` 或 `R3 专项安全审查` 即可。
+- **R5 平时考 / R6 上线大考**：先按 [`QUICKSTART.md`](QUICKSTART.md) 跑完 `tools/qr.py` + `score.py` + `issue.py` 出不可改 PDF，再用 `review_cli.py from-standard` 一键转同款网页阅读版。
+
+### 方式 2：一键命令行（零依赖，Python 3.9～3.13）
+
+```bash
+# 一键生成任一类型草稿（r1 / r2 / r3 / r4）并渲染过检
+python3 templates/map-review-report/review_cli.py init r4 --out review.json
+python3 templates/map-review-report/review_cli.py build review.json --out dist/index.html
+
+# 一键将 R5/R6 标准结果转为同款网页阅读版
+python3 templates/map-review-report/review_cli.py from-standard <score输出目录> --project <项目名> --out dist/index.html
+```
+
+### 方式 3：在 CDS 设计模块直接查阅与复用
+
+打开 CDS「设计 → 框架 → **审查框架（`FW-REVIEW-STANDARD`）**」，可查看完整 00～05 六画板（含色卡、组件、一键口令与骨架），AI 智能体也可直接通过 CDS 框架接口读取；每次更新本仓库后，月底定时或手动跑 Actions 会自动递增版本同步到 CDS。
+
+## 六、相关入口
 
 - 标准正文（平时考 100 条与上线大考 22 必考项）：[`README.md`](README.md)
 - 上线制度（五阶段五审查、架构评审五类、底线清单与归责）：[`policy/release-acceptance.md`](policy/release-acceptance.md)
