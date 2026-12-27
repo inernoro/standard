@@ -7,12 +7,12 @@ SAY = {"可以上线": "这个版本可以发给客户。", "有条件上线": "
 
 CSS = """
 @page{size:A4;margin:20mm 17mm 19mm;
- @top-left{content:"__HEAD__";font:8pt "Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif;color:#55625c;border-bottom:.25mm solid #14201b;padding-bottom:1.5mm;vertical-align:bottom;margin-bottom:5mm}
- @top-right{content:"__NO__";font:8pt Consolas,monospace;color:#55625c;border-bottom:.25mm solid #14201b;padding-bottom:1.5mm;vertical-align:bottom;margin-bottom:5mm}
- @bottom-left{content:"内容指纹 __MARK__";font:7.5pt Consolas,"Noto Sans SC","Microsoft YaHei",monospace;color:#7b8781}
- @bottom-right{content:"第 " counter(page) " 页，共 " counter(pages) " 页";font:8pt "Noto Sans SC","Microsoft YaHei",sans-serif;color:#55625c}}
+ @top-left{content:"__HEAD__";font:8pt "Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif;color:#4D554D;border-bottom:.25mm solid #20261F;padding-bottom:1.5mm;vertical-align:bottom;margin-bottom:5mm}
+ @top-right{content:"__NO__";font:8pt Consolas,monospace;color:#4D554D;border-bottom:.25mm solid #20261F;padding-bottom:1.5mm;vertical-align:bottom;margin-bottom:5mm}
+ @bottom-left{content:"内容指纹 __MARK__";font:7.5pt Consolas,"Noto Sans SC","Microsoft YaHei",monospace;color:#4D554D}
+ @bottom-right{content:"第 " counter(page) " 页，共 " counter(pages) " 页";font:8pt "Noto Sans SC","Microsoft YaHei",sans-serif;color:#4D554D}}
 @page :first{margin:0;@top-left{content:none;border:0}@top-right{content:none;border:0}@bottom-left{content:none}@bottom-right{content:none}}
-:root{--ink:#14201b;--mute:#55625c;--line:#cdd6d1;--paper:#f3f6f4;--ok:#1b7a48;--okb:#e2f2e8;--bad:#b42318;--badb:#fbe9e6;--wait:#8a5a00;--waitb:#fbf0d9;--acc:#0b5f8a}
+:root{--ink:#20261F;--mute:#4D554D;--line:#D4D3CE;--paper:#F1F0EC;--ok:#166534;--okb:#E6F2EB;--bad:#B91C1C;--badb:#FCEAEA;--wait:#854D0E;--waitb:#FBF3E0;--acc:#3F5D45}
 *{box-sizing:border-box}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;color:var(--ink);font:10pt/1.7 "Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:break-word}
 h1,h2,h3,.seal b,.big{font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong",SimSun,serif}p{margin:0 0 2.5mm}a{color:inherit;text-decoration:none}
 .mono{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:.93em}td .mono{white-space:nowrap}.mute{color:var(--mute)}.small{font-size:8.5pt;line-height:1.6}
@@ -85,7 +85,7 @@ def cover(R, C, project, no, day, mark, replaces, by, audience):
     S = R["scope"]; ctl = [("报告编号", mono(no)), ("被审项目", E(project) + (f"　{mono(S['github'])}" if S.get("github") else "")), ("准备上线的提交" if L else "被审提交", mono(R["commit"])), ("评审月", E(R["month"])), ("考试日期", E(L["exam_date"]) if L else ""), ("出具日期", E(day)), ("考核依据", f"《研发质量审查标准》v{E(R['standard_version'])}"), ("出具人", E(by)), ("分发范围", E(audience)), ("取代", mono(replaces) if replaces else "")]
     ex = [x["result"] for x in R["exam"]]; r = R["res"]
     trio = [(len(L["stop"]), "个问题必须先解决"), (f"{count(ex, '通过')} / {len(ex) - count(ex, '不适用')}", "必考项通过"), (f"{r['score']} 分" if r else "没评完", "平时分，要求不低于 75")] if L else [(f"{r['passed']} / {r['applicable']}", "条做到"), (len(r["red_lines_failed"]), "条红线没守住"), (len(r["evidence_missing"]), "条缺证据")]
-    return f"""<div class=cover><div class=kick>{'上线大考' if L else '月度考核'}　正式报告</div><h1>{E(project)}<br>{'能不能发给客户' if L else f"{E(R['month'])} 研发质量"}</h1><p class=sub>{'上线大考报告' if L else '研发方式月度报告'}</p>
+    return f"""<div class=cover><div class=kick>{'R6 · 上线大考' if L else 'R5 · 月度考核'}　正式报告</div><h1>{E(project)}<br>{'能不能发给客户' if L else f"{E(R['month'])} 研发质量"}</h1><p class=sub>{'上线大考报告 · FW-REVIEW-STANDARD' if L else '研发方式月度报告 · FW-REVIEW-STANDARD'}</p>
 <div class='seal {tone}'><small>{seal[0]}</small><b>{E(seal[1])}</b><i>{E(seal[2])}</i></div><p class=say>{E(say)}</p><div class=trio>{''.join(f'<div><b>{a}</b><span>{b}</span></div>' for a, b in trio)}</div>
 <div class=ctl><table><tbody>{''.join(f'<tr><th>{a}</th><td>{b}</td></tr>' for a, b in ctl if b)}</tbody></table><p class='small mute' style='margin:4mm 0 0'>本报告出具后不再修改。情况变化时重新考核，出具新编号的报告。</p></div></div>"""
 

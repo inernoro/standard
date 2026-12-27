@@ -1,0 +1,81 @@
+{
+  "report_id": "R1-CR-EXAMPLE",
+  "review_code": "R1",
+  "review_type": "代码审查（Code Review · PR 增量摘要）",
+  "score_boundary": "PR 增量合并裁定（不打 standard 平时考分数；执行率计入 1-01 / 1-09 与 L-20）",
+  "version": "v1.0",
+  "date": "2026-12-27",
+  "status": "示例模板",
+  "title": "PR #418 订单退款幂等键改造 · 代码审查摘要",
+  "baseline": "org/orders-svc feat/refund-idempotency@8a91c2d4e5f0 -> main",
+  "guide": {
+    "one_liner": "审查结论：要求修改后再合并（1 项高危逻辑缺陷阻塞合入）。核心退款接口已补数据库唯一约束，但外部支付回调补记分支仍未共用同一防重键。",
+    "audience": "本 PR 创作者、订单域指定审查者（CODEOWNERS）及合并把关人。",
+    "takeaway": "按第 02 节唯一阻塞项修复补记入口防重并补齐红绿单测，复审通过后即可合入主干。"
+  },
+  "summary_metrics": [
+    { "label": "PR 裁定", "value": "要求修改后复审", "tone": "warning" },
+    { "label": "变更规模", "value": "6 文件 / +184 -42 行", "tone": "neutral" },
+    { "label": "阻塞项", "value": "1 项（高危）", "tone": "danger" },
+    { "label": "自动测试", "value": "单测全绿 · 缺补记分支用例", "tone": "info" }
+  ],
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "改动范围与调用方影响核查",
+      "nav_title": "改动与影响面",
+      "nav_badge": "6 文件",
+      "blocks": [
+        {
+          "kind": "prose",
+          "text": "本次 PR 属于<strong>高风险改动（涉及资金退款）</strong>，按《上线验收规定》第二十六条须由至少 2 名审查者（含 1 名资金域指定审查者）批准后方可合入。"
+        },
+        {
+          "kind": "table",
+          "col_widths": ["22%", "28%", "16%", "34%"],
+          "nowrap_cols": [2],
+          "columns": ["核查维度", "覆盖范围", "核查结论", "核实说明"],
+          "rows": [
+            ["数据库迁移", "<code>V20261227__refund_uniq.sql</code>", "通过", "仅新增唯一索引，无删列或锁表改列，旧版本兼容。"],
+            ["主入口防重", "<code>RefundService.java:88-132</code>", "通过", "最终落库处校验 <code>uk_refund_req_no</code> 并返回原单结果。"],
+            ["异步补记路径", "<code>RefundReconcileJob.java:54-79</code>", "<strong>不通过</strong>", "仍按随机 UUID 写入流水，回调迟到与定时补记并发时可双倍入账。"],
+            ["测试与回归", "<code>RefundServiceTest.java</code>", "待补用例", "覆盖了同步重试，缺少「定时补记 + 延迟回调并发」单测。"]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "待闭环代码审查意见",
+      "nav_title": "待闭环意见",
+      "nav_badge": "1 项",
+      "blocks": [
+        {
+          "kind": "findings",
+          "filters": [
+            { "id": "all", "label": "全部" },
+            { "id": "high", "label": "高危" }
+          ],
+          "items": [
+            {
+              "id": "CR-01",
+              "severity": "high",
+              "confidence": "高",
+              "nature": "阻断合入 · 同类路径漏防重",
+              "tags": ["money"],
+              "title": "定时补记任务 <code>RefundReconcileJob</code> 未与回调入口共用原单号防重键",
+              "evidence_items": [
+                "<code>RefundReconcileJob.java:63</code> 使用 <code>UUID.randomUUID()</code> 生成 <code>reqNo</code>，绕过了 <code>uk_refund_req_no</code> 唯一约束。"
+              ],
+              "scenario": "支付方异步回调延迟 3 分钟到达，恰好与定时补记任务同时处理同一笔原单。",
+              "impact": "同一笔退款写入两条本地流水并触发两次下游通知，违反「同一动作只生效一次」底线。",
+              "fix": "补记任务改用原单编号派生的确定性 <code>reqNo</code>，并新增并发补记 + 回调重放的红绿单测。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "footer_left": "inernoro/standard · R1 代码审查统一模板样例",
+  "footer_right": "FW-REVIEW-STANDARD · FW-MAP-ADMIN v6"
+}

@@ -1,0 +1,91 @@
+{
+  "report_id": "R3-SEC-EXAMPLE",
+  "review_code": "R3",
+  "review_type": "专项安全审查（对抗审计）",
+  "score_boundary": "安全风险分级与阻断裁定（不打 standard 平时考分数；未闭环高危项阻断 L-01～L-05 与 L-21）",
+  "version": "v1.0",
+  "date": "2026-12-27",
+  "status": "示例模板",
+  "title": "公网回调与对象存储配置暴露面 · 专项安全审查报告",
+  "baseline": "org/gateway main@77aa88bb99cc",
+  "guide": {
+    "one_liner": "审查结论：发现 1 项致命 SSRF 破口与 1 项高危代理头信任缺陷，必须立即封堵并通过双端复验，未关闭前直接阻断 R6 上线大考 L-01 / L-02 / L-21。",
+    "audience": "安全负责人、网关与后端组件维护者、上线审查者。",
+    "takeaway": "优先部署出站内网 IP 黑名单与从右向左代理头剥离补丁，并补齐会失败的安全回归用例。"
+  },
+  "summary_metrics": [
+    { "label": "安全裁定", "value": "阻断上线（致命 1 · 高危 1）", "tone": "danger" },
+    { "label": "审查暴露面", "value": "公网入口 / 出站请求 / 鉴权链", "tone": "info" },
+    { "label": "联动大考项", "value": "L-01 / L-02 / L-03 / L-21", "tone": "warning" }
+  ],
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "信任边界与暴露面核查矩阵",
+      "nav_title": "暴露面核查",
+      "nav_badge": "4 项",
+      "blocks": [
+        {
+          "kind": "table",
+          "col_widths": ["20%", "26%", "14%", "40%"],
+          "nowrap_cols": [2],
+          "columns": ["安全域", "审计对象", "结果", "核心发现"],
+          "rows": [
+            ["身份与越权", "<code>/api/v1/tenants/{id}/**</code>", "通过", "服务端强制绑定会话租户，跨租户访问均返回 403。"],
+            ["出站请求", "<code>CustomStorageClient.java</code>", "<strong>致命风险</strong>", "允许配置内网与云元数据地址且直接透传响应流。"],
+            ["边缘代理头", "<code>ClientIpResolver.java</code>", "<strong>高危风险</strong>", "盲信最左端 <code>X-Forwarded-For</code> 致限流与封禁失效。"],
+            ["密钥与依赖", "CI 密钥与漏洞扫描", "通过", "零明文密钥入库，无高危可利用 CVE。"]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "安全漏洞与阻断整改清单",
+      "nav_title": "漏洞整改清单",
+      "nav_badge": "2 项",
+      "blocks": [
+        {
+          "kind": "findings",
+          "filters": [
+            { "id": "all", "label": "全部" },
+            { "id": "critical", "label": "致命" },
+            { "id": "high", "label": "高危" }
+          ],
+          "items": [
+            {
+              "id": "SEC-01",
+              "severity": "critical",
+              "confidence": "高",
+              "nature": "根因漏洞 · 阻断 L-21",
+              "tags": ["ssrf"],
+              "title": "自定义存储域名未校内网/云元数据 IP 且禁用重定向缺失，存在全回显 SSRF",
+              "evidence_items": [
+                "<code>CustomStorageClient.java:142-168</code> 直接请求用户配置的 <code>endpoint</code> 并将字节流写回下载响应。"
+              ],
+              "scenario": "私有化管理员或受控账号将存储域名设为 <code>http://169.254.169.254/latest/meta-data/</code>。",
+              "impact": "直接窃取云主机临时凭据或探测内网未鉴权管理端口。",
+              "fix": "解析 DNS 后拒绝环回、私网与链路本地网段（<code>127/8</code>、<code>10/8</code>、<code>169.254/16</code>、<code>::1</code>），禁止 HTTP 自动跟随重定向。"
+            },
+            {
+              "id": "SEC-02",
+              "severity": "high",
+              "confidence": "高",
+              "nature": "根因漏洞 · 阻断 L-02",
+              "tags": ["ratelimit"],
+              "title": "客户端 IP 解析采信不可信左端头值，单行请求头即可绕过限流与风控",
+              "evidence_items": [
+                "<code>ClientIpResolver.java:24-39</code> 直接取 <code>X-Forwarded-For</code> 第 0 段作为客户端真实 IP。"
+              ],
+              "scenario": "攻击者每次请求随机切换 <code>X-Forwarded-For</code> 首段值。",
+              "impact": "高频撞库与接口刷量完全绕过单 IP 限流桶。",
+              "fix": "严格按受信反代白名单从右向左剥离，取首个非受信合法 IP；补齐伪造头单测。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "footer_left": "inernoro/standard · R3 专项安全审查统一模板样例",
+  "footer_right": "FW-REVIEW-STANDARD · FW-MAP-ADMIN v6"
+}

@@ -64,12 +64,13 @@ R4 填补了过去「R1 只看单次 PR、R2 只看新设计方案、R3 只看�
 
 所有审查方式虽然职责与裁决口径不同，但**面向人阅读的网页报告必须遵守同一套视觉与信息架构风格**，做到「换审查类型不换阅读习惯，三秒看清审查类型与裁决口径」：
 
-### 1. 载体分工：网页阅读版 vs 不可改放行 PDF
+### 1. 载体分工与全类型覆盖：网页阅读版 + 不可改 PDF + CDS《审查框架》
 
-| 载体 | 适用审查类型 | 用途与约束 |
+| 载体 / 分发端 | 覆盖审查类型 | 用途与约束 |
 |---|---|---|
-| **统一风格单文件 HTML（MAP `FW-MAP-ADMIN v6`）** | R2 架构审查、R3 专项安全审查、R4 临时深度综合评判、R1 PR 深度摘要、R5/R6 线上导读摘要、机制自审模板巡检 | 面向团队阅读、讨论与 MAP 双栏划词批注；由 [`templates/map-review-report/render_map_report.py`](templates/map-review-report/render_map_report.py) 渲染并强制通过 `--check-design` 静态守卫 |
-| **不可改 PDF 指纹报告** | R5 正式月度考核报告、R6 上线大考放行报告 | 具备唯一编号与 SHA-256 文件指纹，出具后不可修改，由 [`tools/issue.py`](tools/issue.py) 生成并作为发布流水线拦截凭证 |
+| **统一风格单文件 HTML（`FW-REVIEW-STANDARD`）** | **全部 7 类**：R1 代码审查摘要、R2 架构审查、R3 专项安全审查、R4 临时深度综合评判、R5/R6 网页导读版（`from_standard_result.py`）、META 模板巡检 | 面向团队阅读、讨论与 MAP 双栏划词批注；由 [`templates/map-review-report/render_map_report.py`](templates/map-review-report/render_map_report.py) 渲染并强制通过 `--check-design` 静态守卫 |
+| **不可改 PDF 指纹报告（同源暖灰墨绿色板）** | R5 正式月度考核报告、R6 上线大考放行报告 | 具备唯一编号、倾斜放行印章与 SHA-256 文件指纹，出具后不可修改，由 [`tools/issue.py`](tools/issue.py) 生成并作为发布流水线拦截凭证；已与网页版对齐暖灰纸面（`#F1F0EC`）、墨绿主色（`#3F5D45`）与 `R5`/`R6` 封面编号 |
+| **CDS 设计模块《审查框架》（`FW-REVIEW-STANDARD`）** | 面向全公司团队与 AI 智能体的公共样式橱窗 | 源目录在仓库 `.design/review-framework/`，按 CDS 五画板 + `05` MECE 专属画板协议打包；由 [`templates/map-review-report/publish_cds_framework.py`](templates/map-review-report/publish_cds_framework.py) 随月底流水线或主干变更定时更新到 CDS 设计模块，其他项目直接引用这套样式 |
 
 ### 2. 六类审查共享的统一版式骨架
 

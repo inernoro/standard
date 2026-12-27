@@ -1,0 +1,53 @@
+{
+  "status": "draft",
+  "intent": "为全公司研发审查体系（R1 代码审查、R2 架构审查、R3 专项安全审查、R4 临时深度综合评判、R5 平时考、R6 上线大考与 META 模板巡检）提供同一套跨团队、跨项目可直接复用的视觉与信息架构框架，让人和 AI 换审查类型不换阅读习惯，三秒看清审查类型、口径边界与核心结论。",
+  "problems": [
+    "不同人、不同项目、不同 AI 出具的架构评审、安全审计与代码审查报告样式五花八门，关键结论埋在长文里找不到。",
+    "容易把《研发质量审查标准》的 100 条平时考百分制分数与专项审查找出来的具体缺陷混为一谈，甚至自造假总分混淆口径。",
+    "网页报告在 MAP 托管阅读器中常出现三层重复顶栏、被沙箱拦截的打印死按钮、左侧目录随页面滑走、裸露 HTML 标签、桌面宽表横向溢出和手机端架构图缩成蚂蚁字。",
+    "正式 A4 PDF 放行报告与网页阅读版视觉割裂，且平时考/上线大考结果缺少一键转网页阅读版的统一通道。"
+  ],
+  "nonGoals": [
+    "不替代业务产品控制台框架（MAP 后台用 FW-MAP-ADMIN，CDS 自身用 FW-CDS-UI，模型网关用 FW-LLMGW）。",
+    "不修改《研发质量审查标准》100 条考题权重、算分算法或《上线验收规定》底线条文。",
+    "网页版 R5/R6 报告仅作阅读与批注，不取代 tools/issue.py 出具的不可改 PDF 指纹件在发布流水线中的放行效力。"
+  ],
+  "scope": {
+    "system": "研发审查体系（inernoro/standard）",
+    "modules": [
+      "R1 代码审查（PR 深度摘要）",
+      "R2 架构审查（开工设计与五类架构改动）",
+      "R3 专项安全审查（对抗审计）",
+      "R4 临时深度综合评判（架构 + 安全 + 代码）",
+      "R5 平时考（月度考核网页导读与 A4 PDF 同源视觉）",
+      "R6 上线大考（放行报告网页导读与 A4 PDF 同源视觉）",
+      "META 机制自审（月底模板规范与风格巡检）"
+    ]
+  },
+  "owner": "研发质量标准与架构审查维护方（inernoro/standard）",
+  "ruleSources": [
+    {
+      "rule": "R-01～R-30 视觉与双主题基线",
+      "from": "继承自 MAP 设计规范 FW-MAP-ADMIN v6（暖灰纸面 #F1F0EC、墨绿主色 #3F5D45、无嵌套四边描边、6 档同心圆角、双主题对比度 >= 4.5:1）",
+      "evidence": "templates/map-review-report/render_map_report.py --check-design"
+    },
+    {
+      "rule": "MECE 六类审查与分数边界铁律",
+      "from": "2026-12-26 研发审查体系架构定调：R5 为唯一 standard 百分制分数入口，R1～R4 与 META 严禁自造总分",
+      "evidence": "REVIEW-ARCHITECTURE.md 与 tests/test_map_report_template.py"
+    },
+    {
+      "rule": "LAYOUT-STICKY / MAP-SANDBOX / RENDER / UX-FILTER",
+      "from": "MAP 网页托管双端真机（1280x800 / 375x812）四轮实测回归守卫",
+      "evidence": "templates/map-review-report/render_map_report.py check_design_html()"
+    }
+  ],
+  "moduleDiffs": [
+    {
+      "module": "R5 / R6 正式放行报告（tools/paper.py）",
+      "diff": "采用 A4 纸面分页、倾斜印章、页脚 SHA-256 指纹与签收表",
+      "reason": "用于不可篡改留档与发布流水线自动放行核验；已统一暖灰纸面、墨绿主色、语义红黄绿与封面 R5/R6 定位码。",
+      "decision": "module"
+    }
+  ]
+}

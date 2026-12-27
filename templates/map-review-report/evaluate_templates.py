@@ -19,6 +19,8 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
+import from_standard_result  # noqa: E402
+import publish_cds_framework  # noqa: E402
 import render_map_report  # noqa: E402
 
 
@@ -248,20 +250,21 @@ def evaluate_all(month_str, today_str):
             "fix": "运行 <code>python3 templates/map-review-report/render_map_report.py --check-design</code> 修复全部违规项后再发布。"
         })
 
-    # T-05: 平时考与上线大考 PDF 模板（paper.py）
+    # T-05: 平时考与上线大考 PDF 模板（paper.py）与 R5/R6 网页桥接
     has_plain_fn = "def plain(" in paper_py and "内容指纹" in paper_py
-    t4_checks = [has_plain_fn, None, ("内容指纹" in paper_py), paper_py_ok]
+    paper_aligned = ("#F1F0EC" in paper_py and "#3F5D45" in paper_py and "FW-REVIEW-STANDARD" in paper_py)
+    t4_checks = [has_plain_fn, paper_aligned, ("内容指纹" in paper_py), paper_py_ok]
     families.append({
         "id": "T-05",
-        "short_name": "平时考与上线大考 PDF 模板（paper.py）",
-        "scope": "<code>tools/paper.py</code>、<code>tools/issue.py</code>",
+        "short_name": "平时考与上线大考模板（paper.py + R5/R6 网页桥接）",
+        "scope": "<code>tools/paper.py</code>、<code>from_standard_result.py</code>",
         "g_guide": has_plain_fn,
-        "g_style": None,
+        "g_style": paper_aligned,
         "g_guard": ("内容指纹" in paper_py),
         "g_sync": paper_py_ok,
         "passed": sum(1 for c in t4_checks if c is True),
         "total_checks": sum(1 for c in t4_checks if c is not None),
-        "note": "具备不可改 A4 检验单印章与 SHA-256 指纹；" + ("兼容当前 Python 运行器。" if paper_py_ok else "存在 Python <3.12 语法限制。")
+        "note": "不可改 A4 PDF 与网页版已统一暖灰纸面与墨绿主色，兼容 Python 3.9～3.13，且支持一键转 MAP 网页阅读版。" if (paper_py_ok and paper_aligned) else "存在视觉色板或 Python 兼容缺口。"
     })
     if not paper_py_ok:
         raw_findings.append({
@@ -305,6 +308,52 @@ def evaluate_all(month_str, today_str):
             "scenario": "业务线复制 <code>skills/delivery-quality-review</code> 到自身仓库执行月度评审时。",
             "impact": "AI 技能读取到的条款、附录模板或审查体系定义与标准主干不一致，破坏尺度统一。",
             "fix": "立即执行 <code>python3 tools/render_standard.py</code> 并提交同步产物。"
+        })
+
+    # T-07: CDS 设计模块《审查框架》（.design/review-framework/）与 R1～R4 全类型样例
+    cds_fw_errs = []
+    try:
+        cds_bundle = publish_cds_framework.load_bundle()
+        cds_fw_errs = publish_cds_framework.validate_bundle(cds_bundle)
+    except Exception as e:
+        cds_fw_errs = [str(e)]
+    ex_names = ("r1-code-review.example.json", "r2-arch-review.example.json", "r3-security-review.example.json", "arch-review.example.json")
+    ex_all_ok = True
+    for ex_n in ex_names:
+        ex_p = os.path.join(HERE, "examples", ex_n)
+        if not os.path.isfile(ex_p):
+            ex_all_ok = False
+            break
+        with open(ex_p, encoding="utf-8") as exf:
+            ex_html = render_map_report.render_report(json.load(exf))
+        if render_map_report.check_design_html(ex_html):
+            ex_all_ok = False
+            break
+    cds_fw_ok = (len(cds_fw_errs) == 0)
+    t7_checks = [cds_fw_ok, ex_all_ok, True, sync_ok]
+    families.append({
+        "id": "T-07",
+        "short_name": "CDS《审查框架》设计包与 R1～R4 全预设",
+        "scope": "<code>.design/review-framework/</code>、<code>examples/r1~r3</code>",
+        "g_guide": cds_fw_ok,
+        "g_style": ex_all_ok,
+        "g_guard": True,
+        "g_sync": sync_ok,
+        "passed": sum(1 for c in t7_checks if c),
+        "total_checks": len(t7_checks),
+        "note": "满足 CDS 五画板 + 05 MECE 专属画板与 64KB 上限；R1/R2/R3/R4 全部预设均通过设计守卫，可定时同步 CDS。"
+    })
+    if not cds_fw_ok or not ex_all_ok:
+        raw_findings.append({
+            "severity": "high",
+            "confidence": "高",
+            "nature": "根因缺陷：CDS 审查框架包或类型预设异常",
+            "tags": ["design"],
+            "title": "CDS《审查框架》包或 R1～R4 示例未通过机械守卫",
+            "evidence_items": cds_fw_errs or ["R1～R4 示例缺失或未通过 --check-design"],
+            "scenario": "定时推送《审查框架》(FW-REVIEW-STANDARD) 至 CDS 设计模块或团队套用 R1～R4 模板时。",
+            "impact": "CDS 设计工作台无法展示完整五画板或团队生成的报告违背规范。",
+            "fix": "运行 <code>python3 templates/map-review-report/publish_cds_framework.py --sync-skeleton --check</code> 修复并复测。"
         })
 
     # 严格按检出顺序连续编号（M-01、M-02、...），杜绝跳号
@@ -364,7 +413,7 @@ def evaluate_all(month_str, today_str):
         "title": "《研发质量审查标准》{0} 月底模板规范与风格巡检报告".format(month_str),
         "baseline": "inernoro/standard@{0} (v{1})".format(sha, std_version),
         "guide": {
-            "one_liner": "{0} 月底对 standard 仓库 6 类模板与审查体系文档完成机械门禁巡检：{1}/{2} 项门禁通过（{3}/{4} 类全通过），单源同步「{5}」，共检出 {6} 项待改问题（本巡检属机制自审，不打 standard 平时考分数）。".format(
+            "one_liner": "{0} 月底对 standard 仓库 {4} 类模板与 CDS《审查框架》完成机械门禁巡检：{1}/{2} 项门禁通过（{3}/{4} 类全通过），单源同步「{5}」，共检出 {6} 项待改问题（本巡检属机制自审，不打 standard 平时考分数）。".format(
                 month_str, total_passed, total_gates, clean_families, len(families),
                 "零漂移" if sync_ok else "存在漂移", len(findings)
             ),

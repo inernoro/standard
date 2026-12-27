@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>租户独立导出服务拆分方案 · 架构审查报告</title>
+  <meta name="report-id" content="R2-ARCH-EXAMPLE" />
+  <meta name="report-version" content="v1.0" />
+  <meta name="design-framework" content="FW-MAP-ADMIN-v6" />
+  <style>
+/* 颜色开始：FW-MAP-ADMIN v6 语义变量（源自 prd-admin/src/styles/tokens.css） */
+:root, html[data-theme="light"] {
+  --bg-base: #F1F0EC;
+  --bg-paper: #FAF9F6;
+  --panel-solid: #FEFEFD;
+  --bg-secondary: rgba(15, 23, 42, 0.05);
+  --bg-tertiary: rgba(15, 23, 42, 0.08);
+  --nested-block-bg: rgba(26, 26, 31, 0.04);
+  --bg-card: #FEFEFD;
+  --text-primary: #20261F;
+  --text-secondary: #323831;
+  --text-muted: #4D554D;
+  --border-faint: rgba(26, 26, 31, 0.08);
+  --border-subtle: rgba(26, 26, 31, 0.12);
+  --border-focus: rgba(63, 93, 69, 0.48);
+  --button-primary-bg: #3F5D45;
+  --button-primary-fg: #FFFFFF;
+  --accent-primary: #3F5D45;
+  --semantic-success-text: #166534;
+  --semantic-warning-text: #854d0e;
+  --semantic-danger-text: #b91c1c;
+  --semantic-info-text: #1e40af;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-base: #141418;
+    --bg-paper: #17181B;
+    --panel-solid: rgba(30, 30, 36, 0.92);
+    --bg-secondary: rgba(255, 255, 255, 0.06);
+    --bg-tertiary: rgba(255, 255, 255, 0.10);
+    --nested-block-bg: rgba(255, 255, 255, 0.05);
+    --bg-card: rgba(255, 255, 255, 0.08);
+    --text-primary: #F7F7FB;
+    --text-secondary: rgba(247, 247, 251, 0.88);
+    --text-muted: rgba(247, 247, 251, 0.76);
+    --border-faint: rgba(255, 255, 255, 0.08);
+    --border-subtle: rgba(255, 255, 255, 0.12);
+    --border-focus: rgba(217, 119, 87, 0.55);
+    --button-primary-bg: #D97757;
+    --button-primary-fg: #241915;
+    --accent-primary: #D97757;
+    --semantic-success-text: #86efac;
+    --semantic-warning-text: #fcd34d;
+    --semantic-danger-text: #fca5a5;
+    --semantic-info-text: #93c5fd;
+  }
+}
+html[data-theme="dark"] {
+  --bg-base: #141418;
+  --bg-paper: #17181B;
+  --panel-solid: rgba(30, 30, 36, 0.92);
+  --bg-secondary: rgba(255, 255, 255, 0.06);
+  --bg-tertiary: rgba(255, 255, 255, 0.10);
+  --nested-block-bg: rgba(255, 255, 255, 0.05);
+  --bg-card: rgba(255, 255, 255, 0.08);
+  --text-primary: #F7F7FB;
+  --text-secondary: rgba(247, 247, 251, 0.88);
+  --text-muted: rgba(247, 247, 251, 0.76);
+  --border-faint: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --border-focus: rgba(217, 119, 87, 0.55);
+  --button-primary-bg: #D97757;
+  --button-primary-fg: #241915;
+  --accent-primary: #D97757;
+  --semantic-success-text: #86efac;
+  --semantic-warning-text: #fcd34d;
+  --semantic-danger-text: #fca5a5;
+  --semantic-info-text: #93c5fd;
+}
+/* 颜色结束 */
+
+:root {
+  color-scheme: light dark;
+  --radius-tag: 6px;
+  --radius-item: 9px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-dialog: 24px;
+  --fs-hero: 22px;
+  --fs-title: 18px;
+  --fs-metric: 17px;
+  --fs-heading: 15px;
+  --fs-body: 14px;
+  --fs-control: 13px;
+  --fs-caption: 12px;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 16px 20px 48px;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 767px) {
+  body {
+    padding: 10px 10px 40px;
+  }
+}
+
+code, pre, .mono {
+  font-family: var(--font-mono);
+}
+
+code {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  padding: 1px 6px;
+  border-radius: var(--radius-tag);
+  font-size: var(--fs-control);
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+pre {
+  background: var(--nested-block-bg);
+  color: var(--text-primary);
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  overflow-x: auto;
+  font-size: var(--fs-control);
+  line-height: 1.55;
+  margin: 8px 0 0;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  white-space: pre;
+}
+
+/* 主布局：R-13 左右两栏同一个面，左侧 236px side-nav（无底色、无竖线），与正文留 24px 空白 */
+.app-shell {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.workspace-two-col {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.side-nav-rail {
+  align-self: stretch;
+}
+
+.side-nav {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.side-nav-heading {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 4px 10px 8px;
+}
+
+/* R-23: 目录一行只有标题加右边简短状态，不截断关键标题 */
+.side-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: var(--radius-item);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: var(--fs-control);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.side-nav-item:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.side-nav-item.is-active {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.side-nav-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-nav-count {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mobile-toc {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .workspace-two-col {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .side-nav {
+    display: none;
+  }
+  .mobile-toc {
+    display: block;
+    background: var(--bg-card);
+    border-radius: var(--radius-control);
+  }
+  .mobile-toc summary {
+    min-height: 44px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+  .mobile-toc summary::-webkit-details-marker {
+    display: none;
+  }
+  .mobile-toc-list {
+    padding: 4px 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mobile-toc-list .side-nav-item {
+    min-height: 44px;
+  }
+}
+
+.report-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-x: clip;
+}
+
+/* 审查体系 MECE 定位条：三秒辨识审查类型（R1～R6 / 机制自审）与口径边界 */
+.review-scope-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.review-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-tag);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.review-code-tag {
+  font-family: var(--font-mono);
+  color: var(--semantic-info-text);
+}
+
+.review-boundary-note {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+
+/* R-11 & R-30: 白卡落在暖灰底上，零四边描边、零投影 */
+.surface-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-card);
+  padding: 24px;
+}
+
+@media (max-width: 767px) {
+  .surface-card {
+    padding: 16px 14px;
+  }
+}
+
+/* 文档唯一主头（R-12 / R-15：一页只写一次主标题，不与 MAP 外壳叠两层） */
+.report-lead-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
+.lead-headline {
+  margin: 0;
+  font-size: var(--fs-hero);
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--text-primary);
+}
+
+.lead-meta {
+  margin: 0 0 14px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+/* 汇总指标行：紧凑铺开在主标题下方，不额外套盒子 */
+.metric-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 20px;
+  padding: 10px 0 14px;
+  margin-bottom: 14px;
+  border-top: 1px solid var(--border-faint);
+  border-bottom: 1px solid var(--border-faint);
+  font-size: var(--fs-control);
+  color: var(--text-muted);
+}
+
+.metric-item {
+  white-space: nowrap;
+}
+
+.metric-item strong {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-left: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-item[data-tone="danger"] strong { color: var(--semantic-danger-text); }
+.metric-item[data-tone="warning"] strong { color: var(--semantic-warning-text); }
+.metric-item[data-tone="success"] strong { color: var(--semantic-success-text); }
+.metric-item[data-tone="info"] strong { color: var(--semantic-info-text); }
+
+/* 文档说人话标准：首屏导读三行 */
+.guide-trio {
+  background: var(--nested-block-bg);
+  border-radius: var(--radius-control);
+  padding: 14px 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.guide-trio p {
+  margin: 0;
+  max-width: 760px;
+  font-size: var(--fs-body);
+  color: var(--text-secondary);
+}
+
+.guide-trio strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-faint);
+}
+
+.section-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.section-index {
+  font-family: var(--font-mono);
+  font-size: var(--fs-control);
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.section-tag {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+
+.section-card h3 {
+  margin: 18px 0 8px;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* R-18: 正文行宽不超过 760px，表格与架构拓扑用满宽度 */
+.prose-p {
+  margin: 0 0 12px;
+  max-width: 760px;
+  color: var(--text-secondary);
+}
+
+.prose-p strong {
+  color: var(--text-primary);
+}
+
+.prose-list {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  max-width: 760px;
+  color: var(--text-secondary);
+}
+
+.prose-list li {
+  margin-bottom: 8px;
+}
+
+.prose-list li strong {
+  color: var(--text-primary);
+}
+
+/* 重点提示块：nested-block-bg + 单侧状态色条，无四边边框 */
+.nested-callout {
+  background: var(--nested-block-bg);
+  border-radius: var(--radius-control);
+  padding: 14px 16px;
+  margin: 12px 0;
+  border-left: 3px solid var(--border-subtle);
+}
+
+.nested-callout[data-tone="success"] { border-left-color: var(--semantic-success-text); }
+.nested-callout[data-tone="warning"] { border-left-color: var(--semantic-warning-text); }
+.nested-callout[data-tone="danger"] { border-left-color: var(--semantic-danger-text); }
+.nested-callout[data-tone="info"] { border-left-color: var(--semantic-info-text); }
+
+.callout-heading {
+  margin: 0 0 8px;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.nested-callout[data-tone="success"] .callout-heading { color: var(--semantic-success-text); }
+.nested-callout[data-tone="warning"] .callout-heading { color: var(--semantic-warning-text); }
+.nested-callout[data-tone="danger"] .callout-heading { color: var(--semantic-danger-text); }
+.nested-callout[data-tone="info"] .callout-heading { color: var(--semantic-info-text); }
+
+.nested-callout p:last-child,
+.nested-callout ul:last-child,
+.nested-callout ol:last-child {
+  margin-bottom: 0;
+}
+
+/* 上下双行进度条：彻底杜绝左列过窄导致的单字孤行折行 */
+.bar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 14px 0;
+  max-width: 760px;
+}
+
+.bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bar-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-control);
+}
+
+.bar-label {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.bar-value {
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.bar-track {
+  height: 7px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-tag);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: var(--radius-tag);
+  background: var(--accent-primary);
+}
+
+.bar-fill[data-tone="danger"] { background: var(--semantic-danger-text); }
+.bar-fill[data-tone="warning"] { background: var(--semantic-warning-text); }
+.bar-fill[data-tone="success"] { background: var(--semantic-success-text); }
+.bar-fill[data-tone="info"] { background: var(--semantic-info-text); }
+.bar-fill[data-tone="muted"] { background: var(--text-muted); }
+
+/* 响应式架构拓扑图（桌面 12 栏双域拓扑，手机自动全宽清晰分层，彻底消灭 3px 蚂蚁字） */
+.topology-wrap {
+  margin: 14px 0;
+}
+
+.topology-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 899px) {
+  .topology-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.topology-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.topo-zone {
+  background: var(--nested-block-bg);
+  border-radius: var(--radius-control);
+  padding: 14px;
+  border-left: 3px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.topo-zone[data-tone="danger"] { border-left-color: var(--semantic-danger-text); }
+.topo-zone[data-tone="success"] { border-left-color: var(--semantic-success-text); }
+.topo-zone[data-tone="warning"] { border-left-color: var(--semantic-warning-text); }
+.topo-zone[data-tone="info"] { border-left-color: var(--semantic-info-text); }
+
+.topo-zone-title {
+  font-size: var(--fs-control);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.topo-zone[data-tone="danger"] .topo-zone-title { color: var(--semantic-danger-text); }
+.topo-zone[data-tone="success"] .topo-zone-title { color: var(--semantic-success-text); }
+.topo-zone[data-tone="warning"] .topo-zone-title { color: var(--semantic-warning-text); }
+.topo-zone[data-tone="info"] .topo-zone-title { color: var(--semantic-info-text); }
+
+.topo-layer-label {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.topo-nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 8px;
+}
+
+.topo-node {
+  background: var(--bg-card);
+  border-radius: var(--radius-item);
+  padding: 9px 11px;
+}
+
+.topo-node.is-shared {
+  background: var(--bg-tertiary);
+}
+
+.topo-node-name {
+  display: block;
+  font-size: var(--fs-control);
+  font-weight: 600;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.topo-node-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.diagram-caption {
+  margin-top: 8px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+}
+
+/* 数据表：桌面固定列宽比例防止横向溢出、数值列不折行、窄屏紧凑键值对卡片 */
+.table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+  margin: 0;
+}
+
+.data-table.has-col-widths {
+  table-layout: fixed;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--border-faint);
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.data-table td code {
+  overflow-wrap: anywhere;
+}
+
+.data-table thead th {
+  font-size: var(--fs-control);
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--nested-block-bg);
+  vertical-align: bottom;
+  white-space: normal;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table td.is-nowrap,
+.data-table th.is-nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table td.is-key-col,
+.data-table th.is-key-col {
+  width: 96px;
+  min-width: 88px;
+  white-space: nowrap;
+}
+
+.data-table td.is-recommended,
+.data-table th.is-recommended {
+  background: var(--nested-block-bg);
+}
+
+@media (max-width: 899px) {
+  .table-wrap {
+    overflow: visible;
+  }
+  .data-table.has-col-widths {
+    table-layout: auto;
+  }
+  .data-table colgroup {
+    display: none;
+  }
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+    width: 100%;
+  }
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .data-table tr {
+    background: var(--nested-block-bg);
+    border-radius: var(--radius-control);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-bottom: 0;
+  }
+  .data-table tr:last-child {
+    margin-bottom: 0;
+  }
+  .data-table td {
+    padding: 4px 0;
+    border-bottom: 0;
+    white-space: normal !important;
+  }
+  .data-table td.is-recommended {
+    background: transparent;
+  }
+  .data-table td::before {
+    content: attr(data-label) "：";
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+}
+
+/* 控件：R-14 浅底无边框，聚焦出焦点环 */
+.surface-choice-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--bg-secondary);
+}
+
+.surface-segment {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: var(--radius-item);
+  font-family: inherit;
+  font-size: var(--fs-control);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.surface-segment:hover {
+  color: var(--text-primary);
+}
+
+.surface-segment[aria-pressed="true"],
+.surface-segment.is-active {
+  background: var(--panel-solid);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.toolbar-fill {
+  border: 0;
+  outline: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--fs-control);
+  font-weight: 500;
+}
+
+button.toolbar-fill {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button.toolbar-fill:hover {
+  background: var(--bg-tertiary);
+}
+
+.toolbar-fill:focus-visible,
+.surface-segment:focus-visible,
+.side-nav-item:focus-visible,
+.finding-trigger:focus-visible,
+.mobile-toc summary:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* 问题筛选工具栏：单行横滑胶囊 + 手机 44px 统一触区 */
+.findings-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.findings-filter-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.findings-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.findings-search {
+  flex: 1 1 180px;
+  min-width: 160px;
+}
+
+@media (max-width: 767px) {
+  .findings-toolbar .surface-choice-group {
+    min-height: 44px;
+    padding: 4px;
+  }
+  .findings-toolbar .surface-segment {
+    min-height: 36px;
+    padding: 0 12px;
+  }
+  .findings-search,
+  .findings-search-row button.toolbar-fill {
+    height: 44px;
+  }
+}
+
+/* 问题列表：无嵌套四边边框；致命默认展开，其余默认收起避免 28,000px 超长滚屏 */
+.findings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.finding-item {
+  background: var(--nested-block-bg);
+  border-radius: var(--radius-control);
+  border-left: 3px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.finding-item[data-severity="critical"] { border-left-color: var(--semantic-danger-text); }
+.finding-item[data-severity="high"] { border-left-color: var(--semantic-warning-text); }
+.finding-item[data-severity="medium"] { border-left-color: var(--semantic-info-text); }
+.finding-item[data-severity="low"] { border-left-color: var(--semantic-success-text); }
+
+.finding-trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  padding: 13px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+}
+
+.finding-trigger:hover {
+  background: var(--bg-secondary);
+}
+
+.finding-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-tag);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-badge[data-tone="danger"] { color: var(--semantic-danger-text); }
+.status-badge[data-tone="warning"] { color: var(--semantic-warning-text); }
+.status-badge[data-tone="info"] { color: var(--semantic-info-text); }
+.status-badge[data-tone="success"] { color: var(--semantic-success-text); }
+
+.finding-heading {
+  margin: 0;
+  font-size: var(--fs-heading);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.finding-state-text {
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  white-space: nowrap;
+  padding-top: 2px;
+  flex-shrink: 0;
+}
+
+.finding-detail {
+  padding: 4px 16px 16px;
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--border-faint);
+}
+
+.finding-item.is-collapsed .finding-detail {
+  display: none;
+}
+
+.finding-field {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 8px;
+}
+
+@media (max-width: 767px) {
+  .finding-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+.finding-field-label {
+  font-size: var(--fs-control);
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.finding-field-body p {
+  margin: 0;
+  max-width: 760px;
+  color: var(--text-secondary);
+}
+
+.finding-evidence-list {
+  margin: 0;
+  padding-left: 18px;
+  max-width: 760px;
+  color: var(--text-secondary);
+}
+
+.finding-evidence-list li {
+  margin-bottom: 5px;
+}
+
+.finding-evidence-list li:last-child {
+  margin-bottom: 0;
+}
+
+/* 优先行动网格 */
+.priority-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.priority-block {
+  background: var(--nested-block-bg);
+  border-radius: var(--radius-control);
+  padding: 16px;
+}
+
+.priority-step {
+  display: inline-block;
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--semantic-warning-text);
+  margin-bottom: 6px;
+}
+
+.priority-block h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-heading);
+  line-height: 1.4;
+}
+
+.priority-block p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+}
+
+.empty-state {
+  display: none;
+  padding: 20px 16px;
+  text-align: center;
+  background: var(--nested-block-bg);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+}
+
+.report-footer {
+  margin-top: 4px;
+  padding: 12px 4px;
+  font-size: var(--fs-caption);
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media print {
+  body { background: var(--panel-solid); padding: 0; }
+  .side-nav, .mobile-toc, .findings-toolbar { display: none !important; }
+  .workspace-two-col { grid-template-columns: 1fr; }
+  .finding-item.is-collapsed .finding-detail { display: grid !important; }
+}
+
+  </style>
+</head>
+<body>
+  <div class="app-shell" data-app-sidebar-account="map-report-template">
+    <div class="workspace-two-col">
+      <aside class="side-nav-rail" aria-label="章节导航">
+        <nav class="side-nav">
+          <div class="side-nav-heading">章节目录</div>
+          <a class="side-nav-item is-active" href="#sec-1"><span class="side-nav-title">1. 系统变化与取舍</span><span class="side-nav-count">A / B</span></a><a class="side-nav-item" href="#sec-2"><span class="side-nav-title">2. 前置修改项</span><span class="side-nav-count">2 项</span></a>
+        </nav>
+      </aside>
+
+      <main class="report-main" data-page="map-review-report">
+        <details class="mobile-toc">
+          <summary>
+            <span>章节目录</span>
+            <span id="mobileTocCurrent" class="side-nav-count">1. 系统变化与取舍</span>
+          </summary>
+          <nav class="mobile-toc-list" aria-label="移动端章节目录">
+            <a class="side-nav-item is-active" href="#sec-1"><span class="side-nav-title">1. 系统变化与取舍</span><span class="side-nav-count">A / B</span></a><a class="side-nav-item" href="#sec-2"><span class="side-nav-title">2. 前置修改项</span><span class="side-nav-count">2 项</span></a>
+          </nav>
+        </details>
+
+        <section class="surface-card" id="report-lead">
+          <div class="review-scope-strip" id="review-scope-strip"><span class="review-type-pill"><span class="review-code-tag">R2</span> · 架构审查（开工设计 / 五类架构改动）</span><span class="review-boundary-note">口径：事前方案审批与 ADR 裁定（不打 standard 平时考分数；通过后方可写代码）</span></div>
+          <header class="report-lead-header" data-page-header>
+            <h1 class="lead-headline">租户独立导出服务拆分方案 · 架构审查报告</h1>
+          </header>
+          <div class="lead-meta" id="lead-meta-line">
+            <span>编号：<span class="mono">R2-ARCH-EXAMPLE</span></span>
+            <span>版本：v1.0</span>
+            <span>日期：2026-12-27</span>
+            <span>状态：示例模板</span>
+            <span>基线：<span class="mono">org/platform-api main@12ab34cd56ef · 命中验收规定第三十二条第 1/2/4 类</span></span>
+          </div>
+          <div class="metric-strip" aria-label="核心评审指标">
+            <span class="metric-item" data-tone="info">架构裁定<strong>有条件通过（方案 B）</strong></span><span class="metric-item" data-tone="warning">命中五类<strong>新建服务 / 新增存储 / 改接口</strong></span><span class="metric-item" data-tone="warning">开工前提<strong>2 项必补约束</strong></span><span class="metric-item" data-tone="neutral">ADR 状态<strong>待落盘 F-03</strong></span>
+          </div>
+          <div class="guide-trio" aria-label="导读三行">
+            <p id="guide-one-liner"><strong>一句话：</strong>审查结论：有条件通过（方案 B）。同意将重型异步导出剥离为独立无状态 Worker，但开工前必须补齐源表读权限隔离与下载前实时角色重验两条硬约束。</p>
+            <p id="guide-audience"><strong>谁该读：</strong>发起项目经理、方案创作者、主审架构师及数据存储与安全维护者。</p>
+            <p id="guide-takeaway"><strong>读完能做什么：</strong>按第 02 节两个前提条件修订方案并沉淀技术决定记录（F-03），确认无误后进入开发与 R1 代码审查。</p>
+          </div>
+        </section>
+
+        <section class="surface-card section-card report-section" id="sec-1"><div class="section-head"><div class="section-head-left"><span class="section-index">01</span><h2>系统全图变化与方案取舍（A / B）</h2></div></div><div class="topology-wrap" id="sec-1-b1" aria-label="图 1：方案 B 拆分后的信任边界与只读源库隔离拓扑"><div class="topology-grid"><div class="topology-col"><div class="topo-zone" data-tone="success"><div class="topo-zone-title">主交易域（不承载大文件内存导出）</div><div class="topo-layer-label">API 与任务投递</div><div class="topo-nodes"><div class="topo-node"><span class="topo-node-name">platform-api</span><span class="topo-node-desc">鉴权、建任务、实时重验下载权限</span></div><div class="topo-node"><span class="topo-node-name">export-queue</span><span class="topo-node-desc">按租户限流的异步任务队列</span></div></div></div></div><div class="topology-col"><div class="topo-zone" data-tone="info"><div class="topo-zone-title">独立导出执行域（最小只读权限）</div><div class="topo-layer-label">流式导出与对象存储</div><div class="topo-nodes"><div class="topo-node"><span class="topo-node-name">export-worker</span><span class="topo-node-desc">只读从库账号 + 流式分批写对象存储</span></div><div class="topo-node"><span class="topo-node-name">export-bucket</span><span class="topo-node-desc">私有桶 + 5 分钟短时签名下载</span></div></div></div></div></div><div class="diagram-caption">图 1：方案 B 拆分后的信任边界与只读源库隔离拓扑</div></div><div class="table-wrap"><table class="data-table has-col-widths" id="sec-1-b2"><colgroup><col style="width:14%" /><col style="width:38%" /><col style="width:48%" /></colgroup><thead><tr><th class="is-nowrap">评估维度</th><th>方案 A：在主 API 内加异步线程池</th><th class="is-recommended">方案 B：独立无状态导出 Worker（推荐）</th></tr></thead><tbody><tr><td data-label="评估维度" class="is-nowrap">失败隔离</td><td data-label="方案 A：在主 API 内加异步线程池">百万行导出 OOM 会直接拖垮主交易 API 节点</td><td data-label="方案 B：独立无状态导出 Worker（推荐）" class="is-recommended">故障严格隔离在导出域，主交易 P99 不受影响</td></tr><tr><td data-label="评估维度" class="is-nowrap">数据安全</td><td data-label="方案 A：在主 API 内加异步线程池">共用主库读写账号，越权写风险面大</td><td data-label="方案 B：独立无状态导出 Worker（推荐）" class="is-recommended">独立只读从库账号 + 私有桶短时签名</td></tr><tr><td data-label="评估维度" class="is-nowrap">可退回性</td><td data-label="方案 A：在主 API 内加异步线程池">耦合主包发版</td><td data-label="方案 B：独立无状态导出 Worker（推荐）" class="is-recommended">独立开关切流，异常 1 分钟内降级关闭导出入口</td></tr></tbody></table></div></section>
+        <section class="surface-card section-card report-section" id="sec-2"><div class="section-head"><div class="section-head-left"><span class="section-index">02</span><h2>有条件通过的前置修改项</h2></div></div><div class="findings-toolbar"><div class="findings-filter-scroll"><div class="surface-choice-group" role="group" aria-label="按问题类别筛选"><button type="button" class="surface-segment is-active" data-finding-filter="all" aria-pressed="true">全部 (2)</button><button type="button" class="surface-segment" data-finding-filter="high" aria-pressed="false">高危 (1)</button><button type="button" class="surface-segment" data-finding-filter="medium" aria-pressed="false">中危 (1)</button></div></div><div class="findings-search-row"><input type="search" id="findingsSearch" class="toolbar-fill findings-search" placeholder="搜索编号、类名或关键词" aria-label="搜索问题关键字" /><button type="button" id="btnExpandAll" class="toolbar-fill">全部展开</button></div></div><div class="findings-list"><article class="finding-item" id="finding-AR-01" data-severity="high" data-tags="high security"><button type="button" class="list-row finding-trigger" aria-expanded="true"><span class="finding-head-main"><span class="badge-row"><span class="status-badge mono">AR-01</span><span class="status-badge" data-tone="warning">严重程度：高危</span><span class="status-badge">置信度：高</span><span class="status-badge">开工前置 · 信任边界</span></span><span class="finding-heading">文件下载端点必须实时重验操作人当前角色，禁止仅凭历史任务归属放行</span></span><span class="finding-state-text">收起明细</span></button><div class="finding-detail"><div class="finding-field"><div class="finding-field-label">代码/配置证据</div><div class="finding-field-body"><ul class="finding-evidence-list" id="finding-AR-01-evidence"><li>设计稿第 3.2 节仅校验 <code>task.creatorId == currentUserId</code>，未重验角色是否已撤销。</li></ul></div></div><div class="finding-field"><div class="finding-field-label">触发场景</div><div class="finding-field-body"><p id="finding-AR-01-scenario">员工发起敏感数据导出后被撤权，仍用历史任务号取走文件。</p></div></div><div class="finding-field"><div class="finding-field-label">可能后果</div><div class="finding-field-body"><p id="finding-AR-01-impact">造成已撤权人员持续外泄高敏业务数据。</p></div></div><div class="finding-field"><div class="finding-field-label">建议处理方向</div><div class="finding-field-body"><p id="finding-AR-01-fix">下载接口强制调用统一权限服务重验实时功能权限与组织范围，并补入验收标准。</p></div></div></div></article><article class="finding-item" id="finding-AR-02" data-severity="medium" data-tags="medium perf"><button type="button" class="list-row finding-trigger" aria-expanded="true"><span class="finding-head-main"><span class="badge-row"><span class="status-badge mono">AR-02</span><span class="status-badge" data-tone="info">严重程度：中危</span><span class="status-badge">置信度：高</span><span class="status-badge">开工前置 · 容量上限</span></span><span class="finding-heading">单租户并发导出任务数与文件保留期需在方案中定死硬上限</span></span><span class="finding-state-text">收起明细</span></button><div class="finding-detail"><div class="finding-field"><div class="finding-field-label">代码/配置证据</div><div class="finding-field-body"><ul class="finding-evidence-list" id="finding-AR-02-evidence"><li>设计稿未写明单租户并发上限与临时文件自动清理周期。</li></ul></div></div><div class="finding-field"><div class="finding-field-label">触发场景</div><div class="finding-field-body"><p id="finding-AR-02-scenario">单一租户批量触发 50 个全量导出任务挤占队列与对象存储空间。</p></div></div><div class="finding-field"><div class="finding-field-label">可能后果</div><div class="finding-field-body"><p id="finding-AR-02-impact">阻塞其他租户正常导出并产生无界存储成本。</p></div></div><div class="finding-field"><div class="finding-field-label">建议处理方向</div><div class="finding-field-body"><p id="finding-AR-02-fix">限定单租户最多 2 个并发任务、文件 7 天自动过期清理，同步写入项目约定关键假设。</p></div></div></div></article></div><div id="findingsEmpty" class="empty-state">当前搜索或筛选条件下无匹配问题，请清空关键词查看全部条目。</div></section>
+
+        <footer class="report-footer">
+          <span>inernoro/standard · R2 架构审查统一模板样例</span>
+          <span class="mono">FW-REVIEW-STANDARD · FW-MAP-ADMIN v6</span>
+        </footer>
+      </main>
+    </div>
+  </div>
+  <script>
+(function () {
+  var root = document.documentElement;
+  /* 仅接受 URL 参数显式覆写（如自动化测试 ?theme=light|dark）；默认完全顺应系统与 MAP 外壳主题 */
+  var params = new URLSearchParams(location.search || '');
+  var forcedTheme = params.get('theme');
+  if (forcedTheme === 'light' || forcedTheme === 'dark') {
+    root.setAttribute('data-theme', forcedTheme);
+  }
+
+  /* 问题卡片折叠与展开 */
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.finding-item'));
+  var btnExpandAll = document.getElementById('btnExpandAll');
+
+  function syncCardState(card, collapsed) {
+    card.classList.toggle('is-collapsed', collapsed);
+    var trigger = card.querySelector('.finding-trigger');
+    var stateText = card.querySelector('.finding-state-text');
+    if (trigger) trigger.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    if (stateText) stateText.textContent = collapsed ? '展开明细' : '收起明细';
+  }
+
+  function syncExpandAllLabel() {
+    if (!btnExpandAll || !cards.length) return;
+    var visibleCards = cards.filter(function (c) { return c.style.display !== 'none'; });
+    var anyCollapsed = visibleCards.some(function (c) { return c.classList.contains('is-collapsed'); });
+    btnExpandAll.textContent = anyCollapsed ? '全部展开' : '全部收起';
+  }
+
+  cards.forEach(function (card) {
+    var trigger = card.querySelector('.finding-trigger');
+    if (trigger) {
+      trigger.addEventListener('click', function () {
+        syncCardState(card, !card.classList.contains('is-collapsed'));
+        syncExpandAllLabel();
+      });
+    }
+  });
+
+  if (btnExpandAll) {
+    syncExpandAllLabel();
+    btnExpandAll.addEventListener('click', function () {
+      var visibleCards = cards.filter(function (c) { return c.style.display !== 'none'; });
+      var shouldExpand = visibleCards.some(function (c) { return c.classList.contains('is-collapsed'); });
+      visibleCards.forEach(function (card) { syncCardState(card, !shouldExpand); });
+      syncExpandAllLabel();
+    });
+  }
+
+  /* 问题严重度/标签筛选 + 关键字搜索 */
+  var filterBtns = Array.prototype.slice.call(document.querySelectorAll('[data-finding-filter]'));
+  var searchInput = document.getElementById('findingsSearch');
+  var emptyState = document.getElementById('findingsEmpty');
+  var activeTag = 'all';
+
+  function applyFindingFilter() {
+    var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    var shownCount = 0;
+    cards.forEach(function (card) {
+      var tags = (card.getAttribute('data-tags') || '').split(/\s+/);
+      var tagMatch = (activeTag === 'all') || (tags.indexOf(activeTag) >= 0);
+      var textMatch = !q || ((card.textContent || '').toLowerCase().indexOf(q) >= 0);
+      var ok = tagMatch && textMatch;
+      card.style.display = ok ? '' : 'none';
+      if (ok) shownCount += 1;
+    });
+    if (emptyState) {
+      emptyState.style.display = (cards.length > 0 && shownCount === 0) ? 'block' : 'none';
+    }
+    syncExpandAllLabel();
+  }
+
+  filterBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeTag = btn.getAttribute('data-finding-filter') || 'all';
+      filterBtns.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      applyFindingFilter();
+    });
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyFindingFilter);
+  }
+
+  /* 目录高亮与移动端选章自动收起（唯一导航，永无死链） */
+  var sections = Array.prototype.slice.call(document.querySelectorAll('.report-section'));
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.side-nav-item'));
+  var mobileToc = document.querySelector('.mobile-toc');
+  var mobileCurrent = document.getElementById('mobileTocCurrent');
+
+  navLinks.forEach(function (link) {
+    link.addEventListener('click', function () {
+      if (mobileToc && mobileToc.hasAttribute('open')) mobileToc.removeAttribute('open');
+      var href = link.getAttribute('href');
+      navLinks.forEach(function (a) { a.classList.toggle('is-active', a.getAttribute('href') === href); });
+      var t = link.querySelector('.side-nav-title');
+      if (t && mobileCurrent) mobileCurrent.textContent = t.textContent;
+    });
+  });
+
+  if ('IntersectionObserver' in window && sections.length) {
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var id = '#' + entry.target.id;
+        navLinks.forEach(function (a) {
+          var active = a.getAttribute('href') === id;
+          a.classList.toggle('is-active', active);
+          if (active && mobileCurrent) {
+            var t = a.querySelector('.side-nav-title');
+            if (t) mobileCurrent.textContent = t.textContent;
+          }
+        });
+      });
+    }, { rootMargin: '-12% 0px -72% 0px', threshold: 0.01 });
+    sections.forEach(function (s) { observer.observe(s); });
+  }
+})();
+
+  </script>
+</body>
+</html>

@@ -24,8 +24,11 @@
 |---|---|
 | `render_map_report.py` | 零第三方依赖渲染器与 `FW-MAP-ADMIN v6` 机械设计守卫（兼容 Python 3.9 ~ 3.13） |
 | `schema.json` | 报告输入数据的 JSON Schema 契约（含 `review_code` / `review_type` / `score_boundary` 一等定位字段） |
+| `from_standard_result.py` | 一键将 `tools/score.py` 产出的 R5（`score.json`）与 R6（`launch-result.json`）转为同款 MAP 网页阅读版 |
+| `publish_cds_framework.py` | 校验、打包并定时发布 `.design/review-framework/`《审查框架》（`FW-REVIEW-STANDARD`）至 CDS 设计模块 |
 | `PLAYBOOK.md` | R4 临时深度综合评判及 R2/R3 专项审查标准执行手册（单源同步至技能包） |
-| `evaluate_templates.py` | 每月月底机制自审：对全仓 6 类模板与审查体系文档跑机械门禁核验（不打假分数），生成 HTML 并可选原地更新 MAP 托管页 |
+| `examples/` | 覆盖 `R1` 代码审查、`R2` 架构审查、`R3` 安全审查、`R4` 临时深度评判与 `META` 巡检的全套开箱即用预设 |
+| `evaluate_templates.py` | 每月月底机制自审：对全仓 7 类模板、CDS 框架包与审查体系文档跑机械门禁核验（不打假分数），生成 HTML 并可选原地更新 MAP 托管页 |
 
 ## 三、遵循的 MAP 系统设计规范硬闸门
 
@@ -50,4 +53,17 @@ python3 templates/map-review-report/render_map_report.py --check-design dist/ind
 
 ```bash
 python3 templates/map-review-report/evaluate_templates.py --out-dir dist/monthly-template-review
+```
+
+将 `tools/score.py` 产出的 R5 平时考 / R6 上线大考结果一键转为统一风格网页阅读版：
+
+```bash
+python3 templates/map-review-report/from_standard_result.py --result-dir <score输出目录> --project <项目名> --output dist/index.html
+```
+
+校验并定时发布《审查框架》（`FW-REVIEW-STANDARD`）到 CDS 设计模块：
+
+```bash
+python3 templates/map-review-report/publish_cds_framework.py --sync-skeleton --check
+python3 templates/map-review-report/publish_cds_framework.py --publish-cds
 ```

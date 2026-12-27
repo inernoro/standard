@@ -4,12 +4,12 @@
   "review_type": "机制自审 · 模板规范与风格巡检",
   "score_boundary": "机械门禁核验与待改清单（不出具也不替代 standard 100 条平时考分数）",
   "version": "v0.6.3",
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "status": "月底自动巡检",
   "title": "《研发质量审查标准》2026-12 月底模板规范与风格巡检报告",
-  "baseline": "inernoro/standard@f3d765d4702a (v0.6.3)",
+  "baseline": "inernoro/standard@5e05ba96c053 (v0.6.3)",
   "guide": {
-    "one_liner": "2026-12 月底对 standard 仓库 6 类模板与审查体系文档完成机械门禁巡检：20/20 项门禁通过（6/6 类全通过），单源同步「零漂移」，共检出 0 项待改问题（本巡检属机制自审，不打 standard 平时考分数）。",
+    "one_liner": "2026-12 月底对 standard 仓库 7 类模板与 CDS《审查框架》完成机械门禁巡检：25/25 项门禁通过（7/7 类全通过），单源同步「零漂移」，共检出 0 项待改问题（本巡检属机制自审，不打 standard 平时考分数）。",
     "audience": "《研发质量审查标准》维护者、各业务线质量评审负责人，以及复用统一风格 HTML 模板与上线验收模板的工程团队。",
     "takeaway": "确认 R1～R6 六类审查的 MECE 分工与口径边界，核对全仓模板风格与同步门禁状态，并按第 03 节检出清单安排下月整改。"
   },
@@ -21,12 +21,12 @@
     },
     {
       "label": "覆盖资产",
-      "value": "6 类模板与体系文档",
+      "value": "7 类模板与体系文档",
       "tone": "neutral"
     },
     {
       "label": "机械门禁",
-      "value": "20 / 20 项通过",
+      "value": "25 / 25 项通过",
       "tone": "success"
     },
     {
@@ -134,7 +134,7 @@
       "id": "sec-2",
       "title": "全仓模板机械门禁核验明细",
       "nav_title": "模板门禁核验明细",
-      "nav_badge": "20/20 通过",
+      "nav_badge": "25/25 通过",
       "tag": "仅机械核验 · 不打假分数",
       "blocks": [
         {
@@ -169,15 +169,21 @@
               "tone": "success"
             },
             {
-              "label": "<code>T-05</code> 平时考与上线大考 PDF 模板（paper.py）",
+              "label": "<code>T-05</code> 平时考与上线大考模板（paper.py + R5/R6 网页桥接）",
               "percent": 100.0,
-              "value": "3 / 3 项门禁通过",
+              "value": "4 / 4 项门禁通过",
               "tone": "success"
             },
             {
               "label": "<code>T-06</code> AI 技能包与评审记录模板（delivery-quality-review）",
               "percent": 100.0,
               "value": "3 / 3 项门禁通过",
+              "tone": "success"
+            },
+            {
+              "label": "<code>T-07</code> CDS《审查框架》设计包与 R1～R4 全预设",
+              "percent": 100.0,
+              "value": "4 / 4 项门禁通过",
               "tone": "success"
             }
           ]
@@ -254,14 +260,14 @@
               "通过 FW-MAP-ADMIN v6、吸顶导航守卫、防裸标签/双重实体泄露、零沙箱死按钮、MECE 定位条与 R4 手册单源同步校验。"
             ],
             [
-              "<code>T-05</code> 平时考与上线大考 PDF 模板（paper.py）",
-              "<code>tools/paper.py</code>、<code>tools/issue.py</code>",
+              "<code>T-05</code> 平时考与上线大考模板（paper.py + R5/R6 网页桥接）",
+              "<code>tools/paper.py</code>、<code>from_standard_result.py</code>",
               "通过",
-              "—",
+              "通过",
               "通过",
               "一致",
               "<strong>全部通过</strong>",
-              "具备不可改 A4 检验单印章与 SHA-256 指纹；兼容当前 Python 运行器。"
+              "不可改 A4 PDF 与网页版已统一暖灰纸面与墨绿主色，兼容 Python 3.9～3.13，且支持一键转 MAP 网页阅读版。"
             ],
             [
               "<code>T-06</code> AI 技能包与评审记录模板（delivery-quality-review）",
@@ -272,6 +278,16 @@
               "一致",
               "<strong>全部通过</strong>",
               "强制分离已证实/合理怀疑/未知风险，禁止无证据判达标，并与根仓库单源同步。"
+            ],
+            [
+              "<code>T-07</code> CDS《审查框架》设计包与 R1～R4 全预设",
+              "<code>.design/review-framework/</code>、<code>examples/r1~r3</code>",
+              "通过",
+              "通过",
+              "通过",
+              "一致",
+              "<strong>全部通过</strong>",
+              "满足 CDS 五画板 + 05 MECE 专属画板与 64KB 上限；R1/R2/R3/R4 全部预设均通过设计守卫，可定时同步 CDS。"
             ]
           ]
         }
@@ -322,6 +338,6 @@
       ]
     }
   ],
-  "footer_left": "inernoro/standard 机制自审 · 月底模板规范与风格巡检报告 · 生成于 2026-12-26",
+  "footer_left": "inernoro/standard 机制自审 · 月底模板规范与风格巡检报告 · 生成于 2026-12-27",
   "footer_right": "FW-MAP-ADMIN v6 · MECE Review Architecture"
 }

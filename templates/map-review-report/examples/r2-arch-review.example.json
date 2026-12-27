@@ -1,0 +1,128 @@
+{
+  "report_id": "R2-ARCH-EXAMPLE",
+  "review_code": "R2",
+  "review_type": "架构审查（开工设计 / 五类架构改动）",
+  "score_boundary": "事前方案审批与 ADR 裁定（不打 standard 平时考分数；通过后方可写代码）",
+  "version": "v1.0",
+  "date": "2026-12-27",
+  "status": "示例模板",
+  "title": "租户独立导出服务拆分方案 · 架构审查报告",
+  "baseline": "org/platform-api main@12ab34cd56ef · 命中验收规定第三十二条第 1/2/4 类",
+  "guide": {
+    "one_liner": "审查结论：有条件通过（方案 B）。同意将重型异步导出剥离为独立无状态 Worker，但开工前必须补齐源表读权限隔离与下载前实时角色重验两条硬约束。",
+    "audience": "发起项目经理、方案创作者、主审架构师及数据存储与安全维护者。",
+    "takeaway": "按第 02 节两个前提条件修订方案并沉淀技术决定记录（F-03），确认无误后进入开发与 R1 代码审查。"
+  },
+  "summary_metrics": [
+    { "label": "架构裁定", "value": "有条件通过（方案 B）", "tone": "info" },
+    { "label": "命中五类", "value": "新建服务 / 新增存储 / 改接口", "tone": "warning" },
+    { "label": "开工前提", "value": "2 项必补约束", "tone": "warning" },
+    { "label": "ADR 状态", "value": "待落盘 F-03", "tone": "neutral" }
+  ],
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "系统全图变化与方案取舍（A / B）",
+      "nav_title": "系统变化与取舍",
+      "nav_badge": "A / B",
+      "blocks": [
+        {
+          "kind": "topology",
+          "caption": "图 1：方案 B 拆分后的信任边界与只读源库隔离拓扑",
+          "columns": [
+            {
+              "zones": [
+                {
+                  "title": "主交易域（不承载大文件内存导出）",
+                  "tone": "success",
+                  "layers": [
+                    {
+                      "label": "API 与任务投递",
+                      "nodes": [
+                        { "name": "platform-api", "desc": "鉴权、建任务、实时重验下载权限" },
+                        { "name": "export-queue", "desc": "按租户限流的异步任务队列" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "zones": [
+                {
+                  "title": "独立导出执行域（最小只读权限）",
+                  "tone": "info",
+                  "layers": [
+                    {
+                      "label": "流式导出与对象存储",
+                      "nodes": [
+                        { "name": "export-worker", "desc": "只读从库账号 + 流式分批写对象存储" },
+                        { "name": "export-bucket", "desc": "私有桶 + 5 分钟短时签名下载" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "table",
+          "col_widths": ["14%", "38%", "48%"],
+          "nowrap_cols": [0],
+          "recommended_col": 2,
+          "columns": ["评估维度", "方案 A：在主 API 内加异步线程池", "方案 B：独立无状态导出 Worker（推荐）"],
+          "rows": [
+            ["失败隔离", "百万行导出 OOM 会直接拖垮主交易 API 节点", "故障严格隔离在导出域，主交易 P99 不受影响"],
+            ["数据安全", "共用主库读写账号，越权写风险面大", "独立只读从库账号 + 私有桶短时签名"],
+            ["可退回性", "耦合主包发版", "独立开关切流，异常 1 分钟内降级关闭导出入口"]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "有条件通过的前置修改项",
+      "nav_title": "前置修改项",
+      "nav_badge": "2 项",
+      "blocks": [
+        {
+          "kind": "findings",
+          "filters": [
+            { "id": "all", "label": "全部" },
+            { "id": "high", "label": "高危" },
+            { "id": "medium", "label": "中危" }
+          ],
+          "items": [
+            {
+              "id": "AR-01",
+              "severity": "high",
+              "confidence": "高",
+              "nature": "开工前置 · 信任边界",
+              "tags": ["security"],
+              "title": "文件下载端点必须实时重验操作人当前角色，禁止仅凭历史任务归属放行",
+              "evidence_items": ["设计稿第 3.2 节仅校验 <code>task.creatorId == currentUserId</code>，未重验角色是否已撤销。"],
+              "scenario": "员工发起敏感数据导出后被撤权，仍用历史任务号取走文件。",
+              "impact": "造成已撤权人员持续外泄高敏业务数据。",
+              "fix": "下载接口强制调用统一权限服务重验实时功能权限与组织范围，并补入验收标准。"
+            },
+            {
+              "id": "AR-02",
+              "severity": "medium",
+              "confidence": "高",
+              "nature": "开工前置 · 容量上限",
+              "tags": ["perf"],
+              "title": "单租户并发导出任务数与文件保留期需在方案中定死硬上限",
+              "evidence_items": ["设计稿未写明单租户并发上限与临时文件自动清理周期。"],
+              "scenario": "单一租户批量触发 50 个全量导出任务挤占队列与对象存储空间。",
+              "impact": "阻塞其他租户正常导出并产生无界存储成本。",
+              "fix": "限定单租户最多 2 个并发任务、文件 7 天自动过期清理，同步写入项目约定关键假设。"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "footer_left": "inernoro/standard · R2 架构审查统一模板样例",
+  "footer_right": "FW-REVIEW-STANDARD · FW-MAP-ADMIN v6"
+}

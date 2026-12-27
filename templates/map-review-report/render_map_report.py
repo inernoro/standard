@@ -1700,10 +1700,12 @@ def check_design_html(html_text):
     if "<main" not in html_text or "data-page-header" not in html_text:
         errors.append("R-01: 缺少 <main> 或 [data-page-header] 正式骨架标记")
 
-    stripped_tokens = re.sub(r"/\* 颜色开始.*?\*/.*?/\* 颜色结束 \*/", "", html_text, flags=re.S)
-    no_href = re.sub(r'href="#[0-9a-fA-F]+"', "", stripped_tokens)
-    hardcoded_hex = re.findall(r"(?<![&\w-])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", no_href)
-    hardcoded_rgb = re.findall(r"\brgba?\s*\(\s*\d", no_href)
+    style_blocks = re.findall(r"<style\b[^>]*>(.*?)</style>", html_text, flags=re.S | re.I)
+    inline_styles = re.findall(r'\bstyle="([^"]*)"', html_text, flags=re.I)
+    css_surface = "\n".join(style_blocks + inline_styles)
+    stripped_tokens = re.sub(r"/\* 颜色开始.*?\*/.*?/\* 颜色结束 \*/", "", css_surface, flags=re.S)
+    hardcoded_hex = re.findall(r"(?<![&\w-])#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", stripped_tokens)
+    hardcoded_rgb = re.findall(r"\brgba?\s*\(\s*\d", stripped_tokens)
     if hardcoded_hex or hardcoded_rgb:
         errors.append("R-02: 语义变量块之外存在写死的颜色字面量: {0}".format((hardcoded_hex + hardcoded_rgb)[:6]))
 

@@ -65,6 +65,7 @@ jobs:
           for html_file in dist/monthly-template-review/*.html; do
             python3 templates/map-review-report/render_map_report.py --check-design "$html_file"
           done
+          python3 templates/map-review-report/publish_cds_framework.py --check --bundle-out dist/monthly-template-review/cds-review-framework-bundle.json
 
       - name: Upload monthly template evaluation report artifact
         if: steps.gate.outputs.should_run == 'true'
@@ -90,3 +91,16 @@ jobs:
           else
             python3 templates/map-review-report/evaluate_templates.py --out-dir dist/monthly-template-review --publish-map
           fi
+
+      - name: Publish FW-REVIEW-STANDARD《审查框架》to CDS Design Module (when CDS secrets are configured)
+        if: steps.gate.outputs.should_run == 'true'
+        env:
+          CDS_HOST: ${{ secrets.CDS_HOST }}
+          CDS_PROJECT_IDS: ${{ secrets.CDS_PROJECT_IDS }}
+          CDS_DESIGN_TOKEN: ${{ secrets.CDS_DESIGN_TOKEN }}
+        run: |
+          if [ -z "$CDS_DESIGN_TOKEN" ] || [ -z "$CDS_PROJECT_IDS" ]; then
+            echo "未配置 CDS_DESIGN_TOKEN / CDS_PROJECT_IDS Secret，保留框架包构件产物，跳过 CDS 自动发布。"
+            exit 0
+          fi
+          python3 templates/map-review-report/publish_cds_framework.py --check --publish-cds
