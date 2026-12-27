@@ -143,6 +143,7 @@ def validate_bundle(bundle):
 
 def _cds_request(method, url, token, payload=None, retry_id=None):
     headers = {
+        "User-Agent": "curl/8.5.0",
         "X-AI-Access-Key": token,
         "Accept": "application/json",
     }
@@ -190,10 +191,12 @@ def publish_to_cds(bundle, note=""):
             "title": FRAMEWORK_TITLE,
             "expectedVersion": expected_version,
             "sourceCommit": sha,
-            "sourcePath": SOURCE_PATH,
             "material": material,
             "note": note or "自动同步 inernoro/standard@{0}《审查框架》".format(sha[:12]),
         }
+        explicit_source_path = os.environ.get("CDS_SOURCE_PATH", "").strip()
+        if explicit_source_path:
+            command["sourcePath"] = explicit_source_path
         if charter is not None:
             command["charter"] = charter
         req_id = hashlib.sha256(json.dumps([pid, command], sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
